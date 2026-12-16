@@ -2,6 +2,7 @@ import * as React from "react";
 
 // Only network/router boundaries are replaced. React, Motion, UI and CSS are real.
 export default function Link({ children, ...props }) { return <a {...props}>{children}</a>; }
+// eslint-disable-next-line @next/next/no-img-element
 export function Image({ alt, src, ...props }) { return <img alt={alt} src={typeof src === "string" ? src : src?.src} {...props} />; }
 export const useRouter = () => ({ push() {}, refresh() {} });
 export const revalidatePath = () => {};
