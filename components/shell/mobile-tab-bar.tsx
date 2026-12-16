@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
 import { CREATE_ROUTES, NAV_ITEMS, isActiveRoute } from "@/components/shell/nav-items";
+import { useMotionPreferences } from "@/components/shared/motion-provider";
 import { requestCreate } from "@/lib/create-bus";
 import { haptics } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
  */
 export function MobileTabBar() {
   const pathname = usePathname();
+  const reducedMotion = useMotionPreferences();
   const canCreate = CREATE_ROUTES.has(pathname);
 
   return (
@@ -46,15 +48,42 @@ export function MobileTabBar() {
                 aria-current={active ? "page" : undefined}
                 aria-label={label}
                 title={label}
+                onClick={(event) => {
+                  // Re-tapping the active destination scrolls back to the top
+                  // (Material nav-bar behaviour) instead of doing nothing.
+                  if (active) {
+                    event.preventDefault();
+                    window.scrollTo({
+                      top: 0,
+                      behavior: reducedMotion ? "auto" : "smooth",
+                    });
+                  }
+                }}
                 className={cn(
-                  "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 transition-colors",
-                  active
-                    ? "bg-foreground/[0.09] text-foreground"
-                    : "text-muted-foreground"
+                  "relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 transition-colors",
+                  active ? "text-foreground" : "text-muted-foreground"
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span className="w-full truncate text-center text-[10px] font-medium leading-none max-[360px]:hidden">
+                {active && (
+                  <motion.span
+                    layoutId="mobile-tab-active"
+                    aria-hidden
+                    transition={
+                      reducedMotion
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 420, damping: 34 }
+                    }
+                    className="absolute inset-0 rounded-full bg-foreground/[0.06]"
+                  />
+                )}
+                <Icon
+                  className={cn(
+                    "relative z-10 h-4 w-4 shrink-0",
+                    active && "text-accent"
+                  )}
+                  strokeWidth={1.75}
+                />
+                <span className="relative z-10 w-full truncate text-center text-[10px] font-medium leading-none">
                   {short}
                 </span>
               </Link>

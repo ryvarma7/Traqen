@@ -11,7 +11,11 @@ import { ProfileMenu } from "@/components/shell/profile-menu";
 export function MobileTopBar() {
   return (
     <div className="mobile-top-bar sticky top-0 z-30 -mx-4 mb-5 flex min-h-11 items-center justify-between gap-2 bg-background/90 px-4 pb-1 backdrop-blur-md md:hidden">
-      <Link href="/" className="flex items-center transition-opacity hover:opacity-80">
+      <Link
+        href="/"
+        aria-label="Traqen home"
+        className="flex items-center transition-opacity hover:opacity-80"
+      >
         <Image
           src="/logo-main.svg"
           alt="Traqen"

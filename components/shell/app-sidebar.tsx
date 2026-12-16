@@ -19,22 +19,26 @@ export function AppSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden md:flex md:w-60 md:shrink-0 md:flex-col lg:w-64">
-      <div className="sticky top-0 flex h-dvh flex-col px-3 py-5">
+    <aside className="hidden md:flex md:w-16 md:shrink-0 md:flex-col lg:w-64">
+      <div className="sticky top-0 flex h-dvh flex-col px-2 py-5 lg:px-3">
         {/* Brand. The box stays pinned at 32px and the logo is centred inside it, so
             it renders larger while overflowing equally top and bottom — the
             layout footprint never changes, which keeps the nav below sitting
             exactly where it did. The wordmark is allowed to overflow into the
             rail's top padding; past 64px it would start touching the first
             nav item. */}
-        <div className="mb-6 flex h-8 items-center px-1">
-          <Link href="/" className="flex items-center transition-opacity hover:opacity-80">
+        <div className="mb-6 flex h-8 items-center justify-center px-1 lg:justify-start">
+          <Link
+            href="/"
+            aria-label="Traqen home"
+            className="flex items-center transition-opacity hover:opacity-80"
+          >
             <Image
               src="/logo-main.svg"
               alt="Traqen"
               width={244}
               height={110}
-              className="h-16 w-auto"
+              className="h-10 w-auto lg:h-16"
               unoptimized
               priority
             />
@@ -54,20 +58,28 @@ export function AppSidebar() {
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
+                  aria-label={label}
+                  title={label}
                   data-active={active}
-                  className="nav-item"
+                  className="nav-item justify-center px-0 lg:justify-start lg:px-2.5"
                 >
                   <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                  <span className="truncate">{label}</span>
+                  <span className="hidden truncate lg:inline">{label}</span>
                 </Link>
               </motion.div>
             );
           })}
         </nav>
 
-        {/* Profile pinned to the bottom of the rail. */}
+        {/* Profile pinned to the bottom of the rail. Compact rail shows the
+            icon-only avatar; the full rail shows the username row. */}
         <div className="mt-auto border-t border-white/[0.06] px-1 pt-3">
-          <ProfileMenu variant="rail" />
+          <div className="hidden lg:block">
+            <ProfileMenu variant="rail" />
+          </div>
+          <div className="flex justify-center lg:hidden">
+            <ProfileMenu />
+          </div>
         </div>
       </div>
     </aside>
