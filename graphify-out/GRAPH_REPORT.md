@@ -1,29 +1,29 @@
 # Graph Report - Traqen  (2026-12-16)
 
 ## Corpus Check
-- 168 files · ~103,867 words
+- 174 files · ~108,755 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: (none) 4, .example 1, .ico 1)
 
 ## Summary
-- 1104 nodes · 3068 edges · 55 communities (51 shown, 4 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 60 edges (avg confidence: 0.9)
+- 1162 nodes · 3131 edges · 47 communities (42 shown, 5 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 77 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a4934d85`
+- Built from commit: `01a64650`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- applications-view.tsx
-- TasksView
+- cn
+- contract.ts
 - hackathon-form.tsx
 - calendar-timeline.tsx
-- attention-strip.tsx
+- Mobile layout optimization — design
 - tracks.ts
 - attention-strip-render.cjs
-- PageTransition
+- fixture.jsx
 - stubs.jsx
 - preview-learning-plan-request.cjs
 - state-replay.cjs
@@ -33,7 +33,7 @@
 - nvidia.ts
 - countdown-pill.test.cjs
 - compilerOptions
-- contract.ts
+- outline.ts
 - package.json
 - ref_node_test
 - Smoothness optimization evidence
@@ -41,13 +41,13 @@
 - smoke-plan-repeat.cjs
 - track-card.test.cjs
 - convertPastedTrack
-- username/route.ts
+- ref_node_fs
 - components.json
-- fixture.jsx
+- clsx
 - ref_node_fs
 - learning-plan-contract.test.cjs
 - nvidia.test.cjs
-- layout.tsx
+- tailwind-merge
 - track-plan.test.cjs
 - proxy.ts
 - scripts
@@ -55,82 +55,78 @@
 - next.config.mjs
 - tailwindcss
 - Attention strip regressions
-- next
 - postcss.config.mjs
 - AGENTS.md
-- framer-motion
-- notes-view.tsx
 - import-track-modal.tsx
 - Track create modes + background UX — design
-- cn
 - enrich.ts
-- app/page.tsx
 - createClient
-- learning-plan-background.tsx
-- auth-background.tsx
-- calendar/page.tsx
-- Loading UI redesign
+- eslint-config-next
 
 ## God Nodes (most connected - your core abstractions)
 1. `cn()` - 88 edges
-2. `react` - 62 edges
+2. `react` - 63 edges
 3. `createClient()` - 57 edges
-4. `next` - 53 edges
-5. `framer-motion` - 49 edges
-6. `lucide-react` - 42 edges
-7. `useMotionPreferences()` - 41 edges
+4. `next` - 54 edges
+5. `framer-motion` - 46 edges
+6. `lucide-react` - 41 edges
+7. `useMotionPreferences()` - 38 edges
 8. `haptics` - 36 edges
-9. `PageTransition()` - 34 edges
-10. `Spinner()` - 29 edges
+9. `Spinner()` - 29 edges
+10. `RouteView()` - 29 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Files` --references--> `LoadingBar()`  [INFERRED]
-  docs/superpowers/specs/2026-12-16-loading-ui-design.md → components/shared/loading-bar.tsx
-- `Task 2: NavLoader top bar` --references--> `beginNav()`  [INFERRED]
-  docs/superpowers/plans/2026-12-16-loading-ui-redesign.md → components/shell/nav-loader.tsx
+- `Task 4: Route skeletons` --references--> `Skeleton()`  [INFERRED]
+  docs/superpowers/plans/2026-12-16-loading-ui-redesign.md → components/shared/skeleton.tsx
 - `Task 5: Dynamic imports + long-running loaders` --references--> `PostLoginLoader()`  [INFERRED]
   docs/superpowers/plans/2026-12-16-loading-ui-redesign.md → components/shell/post-login-loader.tsx
+- `Task 4: Feature views — phone reflow and 44px controls` --references--> `TaskCardBody()`  [INFERRED]
+  docs/superpowers/plans/2026-12-16-mobile-layout-optimization.md → components/tasks/tasks-view.tsx
+- `Task 1: Shell three-tier layout` --references--> `requestCreate()`  [INFERRED]
+  docs/superpowers/plans/2026-12-16-mobile-layout-optimization.md → lib/create-bus.ts
 - `Global Constraints` --references--> `generateNvidiaText()`  [INFERRED]
   docs/superpowers/plans/2026-12-16-track-create-modes-and-background-ui.md → lib/nvidia.ts
-- `Task 1: Shared spinner + top progress bar primitives` --references--> `LoadingBar()`  [INFERRED]
-  docs/superpowers/plans/2026-12-16-loading-ui-redesign.md → components/shared/loading-bar.tsx
 
 ## Import Cycles
 - None detected.
 
-## Communities (55 total, 4 thin omitted)
+## Communities (47 total, 5 thin omitted)
 
-### Community 0 - "applications-view.tsx"
-Cohesion: 0.11
-Nodes (30): ApplicationsView(), DetailGrid(), EmptyState(), HackathonForm, JobForm, NotesSection(), SortableHeader(), SortKey (+22 more)
+### Community 0 - "cn"
+Cohesion: 0.05
+Nodes (82): ApplicationsView(), DetailGrid(), EmptyState(), HackathonForm, JobForm, NotesSection(), SortableHeader(), SortKey (+74 more)
 
-### Community 1 - "TasksView"
-Cohesion: 0.14
-Nodes (21): ApplicationsPage(), dynamic, maxDuration, dynamic, maxDuration, TasksPage(), dynamic, maxDuration (+13 more)
+### Community 1 - "contract.ts"
+Cohesion: 0.19
+Nodes (18): Server contract, importTrack(), isValidDateOnly(), dateOnlySchema, extractJsonObject(), generatedDatesAreInRange(), GeneratedTrackResult, isoDate (+10 more)
 
 ### Community 2 - "hackathon-form.tsx"
 Cohesion: 0.06
-Nodes (69): LoginContent(), LoginPage(), ExtensibleSelect(), DateField(), FormData, HackathonForm(), optionalNumber, schema (+61 more)
+Nodes (67): LoginContent(), LoginPage(), ExtensibleSelect(), DateField(), FormData, HackathonForm(), optionalNumber, schema (+59 more)
 
 ### Community 3 - "calendar-timeline.tsx"
-Cohesion: 0.18
-Nodes (22): CalendarDay, CalendarView(), EMPTY_EVENTS, EventRow(), formatCalendarDate(), WEEKDAYS, CalendarTimeline(), DayTimeline() (+14 more)
+Cohesion: 0.17
+Nodes (23): CalendarDay, CalendarView(), EMPTY_EVENTS, EventRow(), formatCalendarDate(), WEEKDAYS, CalendarTimeline(), DayTimeline() (+15 more)
 
-### Community 4 - "attention-strip.tsx"
-Cohesion: 0.15
-Nodes (16): ApplicationsPanel(), HubApplication, AttentionCard(), AttentionDateRole, AttentionGroup, AttentionItem, AttentionLane(), AttentionStrip() (+8 more)
+### Community 4 - "Mobile layout optimization — design"
+Cohesion: 0.14
+Nodes (13): Approaches considered, Changes, Goals, Hub (`components/hub/*`, `app/(app)/page.tsx`), Intent, Mobile layout optimization — design, Motion, Non-goals (+5 more)
 
 ### Community 5 - "tracks.ts"
-Cohesion: 0.08
-Nodes (34): StepSheet(), ActionResult, consumedQuotaSchema, createTrackItem(), createTrackPhase(), deleteTrackItem(), deleteTrackPhase(), editableDateSchema (+26 more)
+Cohesion: 0.09
+Nodes (24): ActionResult, consumedQuotaSchema, editableDateSchema, enrichOutline(), getLearningPlanQuota(), idSchema, itemFieldsSchema, itemPatchSchema (+16 more)
 
 ### Community 6 - "attention-strip-render.cjs"
 Cohesion: 0.10
 Nodes (33): assert, assertSelectedGroup(), buttons(), controlledElement(), groups, lane(), links(), mobileTab() (+25 more)
 
-### Community 7 - "PageTransition"
-Cohesion: 0.10
-Nodes (29): ApplicationsLoading(), CalendarLoading(), HubLoading(), NotesLoading(), TasksLoading(), TrackDetailLoading(), TracksLoading(), Skeleton() (+21 more)
+### Community 7 - "fixture.jsx"
+Cohesion: 0.06
+Nodes (41): AppLayout(), AuthBackground(), AuthCard(), LoadingBar(), AppSidebar(), MobileTabBar(), MobileTopBar(), CREATE_ROUTES (+33 more)
+
+### Community 8 - "stubs.jsx"
+Cohesion: 0.05
+Nodes (11): NavCards(), Global Constraints, Mobile Layout Optimization Implementation Plan, Review Focus, Task 2: Shared form primitives — 16px mobile inputs and touch targets, Task 4: Feature views — phone reflow and 44px controls, Task 5: Tablet grids + loading skeletons parity, Task 6: Viewport test harness + full verification (+3 more)
 
 ### Community 9 - "preview-learning-plan-request.cjs"
 Cohesion: 0.08
@@ -138,23 +134,23 @@ Nodes (21): { buildEnrichMessages }, { buildNvidiaRequestBody }, { buildOutlineM
 
 ### Community 10 - "state-replay.cjs"
 Cohesion: 0.09
-Nodes (16): assert, fs, jsxRuntime, loadWithState(), Module, path, propsText(), React (+8 more)
+Nodes (17): react-dom, assert, fs, jsxRuntime, loadWithState(), Module, path, propsText() (+9 more)
 
 ### Community 11 - "ref_node_assert"
 Cohesion: 0.11
 Nodes (16): assert, { buildCalendarEvents, groupByDate, sourceLabel }, emptyInput, loadTs, { test }, assert, { DataAccessError, requireQueryData }, loadTs (+8 more)
 
 ### Community 12 - "browser.cjs"
-Cohesion: 0.12
-Nodes (18): assert, baselineArg, bundle(), checksOnly, connect(), fs, http, loadConfig (+10 more)
+Cohesion: 0.07
+Nodes (36): assert, baselineArg, bundle(), checksOnly, connect(), fs, http, loadConfig (+28 more)
 
 ### Community 13 - "dependencies"
-Cohesion: 0.09
-Nodes (23): dependencies, class-variance-authority@^0.7.1, clsx@^2.1.1, framer-motion@^13.2.0, @hookform/resolvers@^3.10.0, lucide-react@^1.41.0, next@16.5.2, @radix-ui/react-label@^2.1.15 (+15 more)
+Cohesion: 0.11
+Nodes (18): dependencies, class-variance-authority@^0.7.1, framer-motion@^13.2.0, @hookform/resolvers@^3.10.0, lucide-react@^1.41.0, next@16.5.2, @radix-ui/react-label@^2.1.15, @radix-ui/react-slot@^1.3.3 (+10 more)
 
 ### Community 14 - "nvidia.ts"
-Cohesion: 0.18
-Nodes (15): abortableSleep(), buildNvidiaRequestBody(), configuredEffort(), configuredThinking(), generateNvidiaText(), isJsonModeRejection(), isTemplateRejection(), NvidiaRequestError (+7 more)
+Cohesion: 0.20
+Nodes (14): abortableSleep(), buildNvidiaRequestBody(), configuredEffort(), configuredThinking(), generateNvidiaText(), isJsonModeRejection(), isTemplateRejection(), NvidiaRequestErrorCode (+6 more)
 
 ### Community 15 - "countdown-pill.test.cjs"
 Cohesion: 0.12
@@ -164,13 +160,13 @@ Nodes (15): assert, { CountdownPill, countdownShowsDate }, fs, makeItem(), Modul
 Cohesion: 0.11
 Nodes (18): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+10 more)
 
-### Community 17 - "contract.ts"
-Cohesion: 0.11
-Nodes (32): Task 1: Convert contract (`lib/tracks/convert.ts` + limits), Server contract, GenerateLearningPlanResult, importTrack(), isValidDateOnly(), dateOnlySchema, extractJsonObject(), generatedDatesAreInRange() (+24 more)
+### Community 17 - "outline.ts"
+Cohesion: 0.12
+Nodes (24): Task 1: Convert contract (`lib/tracks/convert.ts` + limits), addDaysISO(), DATE_LOCALE, daysUntil(), diffDaysISO(), parseDateOnly(), todayISO(), LearningPlanInput (+16 more)
 
 ### Community 18 - "package.json"
-Cohesion: 0.12
-Nodes (20): config, devDependencies, eslint@^9.39.5, eslint-config-next@^16.4.3, postcss@^8, tailwindcss@^3.4.1, @types/node@^20, @types/react@^19.3.0 (+12 more)
+Cohesion: 0.14
+Nodes (18): devDependencies, eslint@^9.39.5, postcss@^8, @types/node@^20, @types/react@^19.3.0, @types/react-dom@^19.3.0, typescript@^5, name (+10 more)
 
 ### Community 19 - "ref_node_test"
 Cohesion: 0.10
@@ -194,35 +190,27 @@ Nodes (11): assert, componentPath, fs, Module, path, React, { renderToStaticMark
 
 ### Community 24 - "convertPastedTrack"
 Cohesion: 0.19
-Nodes (17): Global Constraints, Review Focus, Task 2: Server action `convertPastedTrack`, Task 3: Modal mode picker + paste form, Task 4: Loader + background popup polish (desktop and mobile), Track Create Modes + Background UX Implementation Plan, Verification, consumeLearningPlanQuota() (+9 more)
+Nodes (16): Global Constraints, Review Focus, Task 2: Server action `convertPastedTrack`, Task 3: Modal mode picker + paste form, Task 4: Loader + background popup polish (desktop and mobile), Track Create Modes + Background UX Implementation Plan, Verification, consumeLearningPlanQuota() (+8 more)
 
-### Community 25 - "username/route.ts"
-Cohesion: 0.43
-Nodes (4): GET(), PATCH(), usernameSchema, readProfile()
+### Community 25 - "ref_node_fs"
+Cohesion: 0.18
+Nodes (6): fs, assert, fs, path, root, { test }
 
 ### Community 26 - "components.json"
 Cohesion: 0.15
 Nodes (12): aliases, components, utils, rsc, $schema, style, tailwind, baseColor (+4 more)
 
-### Community 27 - "fixture.jsx"
-Cohesion: 0.18
-Nodes (11): LoadingBar(), NavLoader(), startListeners, date, eventsByDate, items, jobs, notes (+3 more)
-
 ### Community 28 - "ref_node_fs"
-Cohesion: 0.17
-Nodes (8): fs, assert, fs, migrations, path, root, schema, { test }
+Cohesion: 0.14
+Nodes (10): { execFileSync }, path, ts, assert, fs, migrations, path, root (+2 more)
 
 ### Community 29 - "learning-plan-contract.test.cjs"
 Cohesion: 0.14
 Nodes (11): assert, { buildConvertMessages, convertPlanInputSchema, parseConvertedTrack }, { buildEnrichMessages, mergeEnrichment, parseEnrichment, planEnrichmentBatches, ENRICHMENT_BATCH_STEPS }, { buildOutlineMessages, parseOutline }, enrichmentContext, input, { LEARNING_PLAN_LIMITS }, { learningPlanInputSchema, parseGeneratedTrack } (+3 more)
 
 ### Community 30 - "nvidia.test.cjs"
-Cohesion: 0.12
-Nodes (14): typescript@^5, typescript, assert, fs, loadNvidia(), Module, { NvidiaRequestError, generateNvidiaText, buildNvidiaRequestBody }, path (+6 more)
-
-### Community 31 - "layout.tsx"
-Cohesion: 0.13
-Nodes (16): metadata, raleway, RootLayout(), viewport, NameEntryGate(), ServiceWorkerRegister(), getServerSnapshot(), getSnapshot() (+8 more)
+Cohesion: 0.20
+Nodes (9): assert, fs, loadNvidia(), Module, { NvidiaRequestError, generateNvidiaText, buildNvidiaRequestBody }, path, root, { test } (+1 more)
 
 ### Community 32 - "track-plan.test.cjs"
 Cohesion: 0.27
@@ -243,94 +231,62 @@ Cohesion: 0.33
 Nodes (6): @supabase/ssr@^0.12.6, AUTH_PAGES, config, proxy(), redirectWithCookies(), @supabase/ssr
 
 ### Community 34 - "scripts"
-Cohesion: 0.29
-Nodes (7): scripts, build, dev, lint, preview:plan, start, test
+Cohesion: 0.25
+Nodes (8): scripts, build, dev, lint, preview:plan, start, test, test:viewports
 
 ### Community 35 - "track-detail-view.tsx"
-Cohesion: 0.08
-Nodes (61): HubTrackRow, TracksPanel(), CountdownPill(), countdownShowsDate(), beginNav(), AddStepRow(), DateRange(), PhaseAccordion() (+53 more)
+Cohesion: 0.06
+Nodes (90): HubTask, TasksPanel(), toastId(), HubTrackStep, TracksHero(), CountdownPill(), countdownShowsDate(), FormSheet() (+82 more)
 
 ### Community 36 - "next.config.mjs"
 Cohesion: 0.33
 Nodes (4): connectSrc, csp, nextConfig, scriptSrc
 
 ### Community 37 - "tailwindcss"
-Cohesion: 0.40
-Nodes (4): tailwindcss-animate@^1.0.7, tailwindcss, tailwindcss-animate, config
+Cohesion: 0.33
+Nodes (5): tailwindcss-animate@^1.0.7, tailwindcss@^3.4.1, tailwindcss, tailwindcss-animate, config
 
 ### Community 38 - "Attention strip regressions"
 Cohesion: 0.40
 Nodes (4): Attention strip regressions, Desktop selector contract, Local browser verification, Verification boundaries
 
-### Community 39 - "next"
-Cohesion: 0.15
-Nodes (12): HubTrackStep, TracksHero(), Spinner(), ConfirmDialog(), fieldLabelClass, inputClass, PhaseSheet(), haptics (+4 more)
-
-### Community 43 - "framer-motion"
-Cohesion: 0.18
-Nodes (21): HubCard, icons, iconStyles, NavCards(), TasksPanel(), toastId(), NoteGridProps, MotionPreferences (+13 more)
-
-### Community 44 - "notes-view.tsx"
-Cohesion: 0.18
-Nodes (16): dynamic, maxDuration, NotesPage(), NotesCarousel(), previewLines(), SegmentedTabs(), ColorDot(), NOTE_COLORS (+8 more)
-
 ### Community 45 - "import-track-modal.tsx"
-Cohesion: 0.18
-Nodes (15): actionMessage(), AI_STEPS, CreateMode, FieldErrors, formatResetDate(), ImportTrackModal(), InlineError(), LearningPlanQuotaResult (+7 more)
+Cohesion: 0.06
+Nodes (48): metadata, raleway, RootLayout(), viewport, HubCard, icons, ServiceWorkerRegister(), getServerSnapshot() (+40 more)
 
 ### Community 46 - "Track create modes + background UX — design"
 Cohesion: 0.20
 Nodes (9): Intent, Mobile, Non-goals, Part 1 — Mode choice and paste conversion, Part 2 — Continue-in-background control + popup, Part 2b — Loader (`components/tracks/plan-generation-loader.tsx`), Part 2c — Popup (`components/tracks/learning-plan-background.tsx`), Track create modes + background UX — design (+1 more)
 
-### Community 47 - "cn"
-Cohesion: 0.20
-Nodes (17): FormSheet(), SheetHeader(), ModalShell(), spring, PRIORITY_TONES, MenuItem(), FormData, ProfileRenameModal() (+9 more)
-
 ### Community 48 - "enrich.ts"
-Cohesion: 0.14
-Nodes (16): enrichOutline(), mapWithLimit(), oneLine(), resourceUrlSchema, buildEnrichMessages(), EnrichedStep, enrichedStepSchema, ENRICHMENT_BATCH_STEPS (+8 more)
-
-### Community 49 - "app/page.tsx"
-Cohesion: 0.18
-Nodes (14): bySoonest(), dynamic, GREETINGS, HubPage(), maxDuration, formatToday(), HubHeader(), QUICK_ACTIONS (+6 more)
+Cohesion: 0.15
+Nodes (13): LearningPlanMessages, oneLine(), resourceUrlSchema, buildEnrichMessages(), EnrichedStep, enrichedStepSchema, ENRICHMENT_BATCH_STEPS, EnrichmentBatch (+5 more)
 
 ### Community 50 - "createClient"
-Cohesion: 0.25
-Nodes (10): GET(), AuthResult, logInWithGoogle(), logOut(), ActionResult, noteIdSchema, noteSchema, getSiteUrl() (+2 more)
+Cohesion: 0.05
+Nodes (67): GET(), PATCH(), ApplicationsLoading(), ApplicationsPage(), dynamic, maxDuration, CalendarLoading(), CalendarPage() (+59 more)
 
-### Community 51 - "learning-plan-background.tsx"
-Cohesion: 0.25
-Nodes (10): BackgroundPlanContext, BackgroundPlanContextValue, BackgroundPlanJob, BackgroundPlanPopup(), BackgroundPlanStart, createJobId(), LearningPlanBackgroundProvider(), sameInput() (+2 more)
-
-### Community 52 - "auth-background.tsx"
-Cohesion: 0.33
-Nodes (6): AuthBackground(), AuthCard(), ContourContext, paintAuthContours(), rings, createFrameScheduler()
-
-### Community 53 - "calendar/page.tsx"
-Cohesion: 0.38
-Nodes (6): CalendarPage(), dynamic, maxDuration, buildCalendarEvents(), collect(), groupByDate()
-
-### Community 54 - "Loading UI redesign"
-Cohesion: 0.33
-Nodes (5): Constraints, Decisions, Files, Intent, Loading UI redesign
+### Community 55 - "eslint-config-next"
+Cohesion: 0.50
+Nodes (3): config, eslint-config-next@^16.4.3, eslint-config-next
 
 ## Knowledge Gaps
-- **4 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `cn` to `applications-view.tsx`, `hackathon-form.tsx`, `calendar-timeline.tsx`, `attention-strip.tsx`, `attention-strip-render.cjs`, `stubs.jsx`, `state-replay.cjs`, `dependencies`, `countdown-pill.test.cjs`, `package.json`, `select-theme.test.cjs`, `track-card.test.cjs`, `fixture.jsx`, `layout.tsx`, `track-detail-view.tsx`, `next`, `framer-motion`, `notes-view.tsx`, `import-track-modal.tsx`, `learning-plan-background.tsx`, `auth-background.tsx`?**
-  _High betweenness centrality (0.279) - this node is a cross-community bridge._
-- **Should `applications-view.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.10873440285204991 - nodes in this community are weakly interconnected._
-- **Why does `next` connect `next` to `applications-view.tsx`, `TasksView`, `hackathon-form.tsx`, `calendar-timeline.tsx`, `attention-strip.tsx`, `tracks.ts`, `PageTransition`, `browser.cjs`, `dependencies`, `package.json`, `username/route.ts`, `fixture.jsx`, `layout.tsx`, `proxy.ts`, `track-detail-view.tsx`, `framer-motion`, `notes-view.tsx`, `import-track-modal.tsx`, `cn`, `app/page.tsx`, `createClient`, `learning-plan-background.tsx`, `auth-background.tsx`, `calendar/page.tsx`?**
-  _High betweenness centrality (0.141) - this node is a cross-community bridge._
-- **Should `TasksView` be split into smaller, more focused modules?**
-  _Cohesion score 0.14245014245014245 - nodes in this community are weakly interconnected._
-- **Why does `typescript` connect `nvidia.test.cjs` to `attention-strip-render.cjs`, `preview-learning-plan-request.cjs`, `state-replay.cjs`, `ref_node_assert`, `countdown-pill.test.cjs`, `package.json`, `ref_node_test`, `select-theme.test.cjs`, `smoke-plan-repeat.cjs`, `track-card.test.cjs`?**
-  _High betweenness centrality (0.051) - this node is a cross-community bridge._
+- **Why does `react` connect `hackathon-form.tsx` to `cn`, `calendar-timeline.tsx`, `track-detail-view.tsx`, `attention-strip-render.cjs`, `fixture.jsx`, `stubs.jsx`, `state-replay.cjs`, `import-track-modal.tsx`, `dependencies`, `countdown-pill.test.cjs`, `createClient`, `package.json`, `select-theme.test.cjs`, `track-card.test.cjs`?**
+  _High betweenness centrality (0.258) - this node is a cross-community bridge._
+- **Should `cn` be split into smaller, more focused modules?**
+  _Cohesion score 0.05201465201465202 - nodes in this community are weakly interconnected._
+- **Why does `next` connect `createClient` to `cn`, `proxy.ts`, `hackathon-form.tsx`, `track-detail-view.tsx`, `calendar-timeline.tsx`, `tracks.ts`, `fixture.jsx`, `browser.cjs`, `import-track-modal.tsx`, `dependencies`, `package.json`?**
+  _High betweenness centrality (0.172) - this node is a cross-community bridge._
 - **Should `hackathon-form.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.056179775280898875 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05721003134796238 - nodes in this community are weakly interconnected._
+- **Why does `cn()` connect `cn` to `hackathon-form.tsx`, `track-detail-view.tsx`, `calendar-timeline.tsx`, `fixture.jsx`, `import-track-modal.tsx`, `createClient`?**
+  _High betweenness centrality (0.052) - this node is a cross-community bridge._
+- **Should `Mobile layout optimization — design` be split into smaller, more focused modules?**
+  _Cohesion score 0.14285714285714285 - nodes in this community are weakly interconnected._
 - **Should `tracks.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.08403361344537816 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09333333333333334 - nodes in this community are weakly interconnected._
