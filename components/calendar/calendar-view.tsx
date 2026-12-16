@@ -257,6 +257,7 @@ const CalendarDay = React.memo(function CalendarDay({
   return (
     <button
       type="button"
+      data-compact-hit
       aria-pressed={isSelected}
       onClick={() => onSelect(cell.key)}
       className={cn(

@@ -512,7 +512,7 @@ function OverdueBanner({
       <button
         type="button"
         onClick={onCatchUp}
-        className="glass-btn-base glass-btn-outline min-h-11 rounded-field px-3 text-xs font-medium md:min-h-9"
+        className="glass-btn-base glass-btn-outline min-h-11 rounded-field px-3 text-xs font-medium lg:min-h-9"
       >
         Catch up
       </button>
@@ -548,7 +548,7 @@ function Header({
           <Link
             href="/tracks"
             onClick={() => haptics.tap()}
-            className="focus-ring focus-visible:outline-offset-4 -ml-1 mb-1 inline-flex min-h-11 items-center gap-1.5 rounded-field px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground md:mb-2.5 md:min-h-0 md:py-0.5"
+            className="focus-ring focus-visible:outline-offset-4 -ml-1 mb-1 inline-flex min-h-11 items-center gap-1.5 rounded-field px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground lg:mb-2.5 lg:min-h-0 lg:py-0.5"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> All tracks
           </Link>

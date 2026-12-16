@@ -11,7 +11,8 @@
     "start": "next start",
     "test": "node --test \"tests/*.test.cjs\"",
     "preview:plan": "node scripts/preview-learning-plan-request.cjs",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:viewports": "node tests/performance/mobile-viewports.cjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

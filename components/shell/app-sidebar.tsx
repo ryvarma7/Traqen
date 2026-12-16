@@ -61,7 +61,7 @@ export function AppSidebar() {
                   aria-label={label}
                   title={label}
                   data-active={active}
-                  className="nav-item justify-center px-0 lg:justify-start lg:px-2.5"
+                  className="nav-item min-h-11 justify-center px-0 lg:justify-start lg:px-2.5"
                 >
                   <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                   <span className="hidden truncate lg:inline">{label}</span>

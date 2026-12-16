@@ -37,19 +37,19 @@ export function AuthCard({
         </div>
 
         {/* Card */}
-        <div className="rounded-card border border-white/10 bg-[#0B0B0B] px-7 py-8">
+        <div className="rounded-card border border-border bg-surface px-7 py-8">
           <div className="mb-7">
-            <h1 className="text-xl font-semibold tracking-tight text-white">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
               {title}
             </h1>
-            <p className="mt-1.5 text-sm text-white/50">{subtitle}</p>
-            <div className="mt-3 h-px w-10 bg-white/25" />
+            <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
+            <div className="mt-3 h-px w-10 bg-accent/60" />
           </div>
 
           {children}
         </div>
 
-        <p className="mt-6 text-center text-2xs text-white/30">
+        <p className="mt-6 text-center text-2xs text-muted-foreground/70">
           Every application, hackathon, task and course — tracked in one place.
         </p>
       </div>

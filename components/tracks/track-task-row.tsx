@@ -61,7 +61,7 @@ export function TrackTaskRow({
                 onEdit(item);
               }}
               aria-label={`Edit step: ${item.title}`}
-              className="focus-ring block w-full rounded-field text-left"
+              className="focus-ring block min-h-11 w-full rounded-field text-left"
             >
               <span className="relative block">
                 <p

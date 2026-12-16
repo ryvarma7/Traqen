@@ -184,7 +184,7 @@ const Select = React.forwardRef<HTMLInputElement, SelectProps>(function Select(
         onClick={toggle}
         onKeyDown={onKeyDown}
         className={cn(
-          "glass-input relative flex h-11 w-full items-center rounded-field px-3 pr-9 text-left text-base text-foreground focus:outline-none disabled:opacity-50 md:h-10 md:text-sm",
+          "glass-input relative flex h-11 w-full items-center rounded-field px-3 pr-9 text-left text-base text-foreground focus:outline-none disabled:opacity-50 lg:h-10 lg:text-sm",
           className
         )}
         {...props}
@@ -236,7 +236,7 @@ const Select = React.forwardRef<HTMLInputElement, SelectProps>(function Select(
                       onMouseEnter={() => setActive(i)}
                       onClick={() => select(option.value)}
                       className={cn(
-                        "flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-base md:text-sm",
+                        "flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-base lg:text-sm",
                         i === active ? "bg-white/10 text-foreground" : "text-muted-foreground",
                         isSelected && "text-foreground"
                       )}

@@ -109,7 +109,7 @@ export function RescheduleSheet({
                     haptics.selection();
                     setDate(e.target.value);
                   }}
-                  className="glass-input focus-ring h-11 flex-1 rounded-field px-3 text-base text-foreground [color-scheme:dark] md:text-sm"
+                  className="glass-input focus-ring h-11 flex-1 rounded-field px-3 text-base text-foreground [color-scheme:dark] lg:text-sm"
                 />
               </div>
 

@@ -93,7 +93,7 @@ export function ProfileRenameModal() {
                 autoFocus
                 placeholder="Enter your name"
                 className={cn(
-                  "glass-input w-full px-4 py-3 text-base text-foreground placeholder:text-muted-foreground/60 md:text-sm",
+                  "glass-input w-full px-4 py-3 text-base text-foreground placeholder:text-muted-foreground/60 lg:text-sm",
                   "focus:outline-none focus:ring-2 focus:ring-white/20",
                   errors.username && "border-red-500/50"
                 )}

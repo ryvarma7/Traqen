@@ -824,7 +824,7 @@ export function ImportTrackModal({  open,
                           type="date"
                           value={startDate}
                           onChange={(event) => setStartDateValue(event.target.value)}
-                          className="glass-input h-11 w-full rounded-field px-3 pl-9 text-base text-foreground [color-scheme:dark] md:h-10 md:text-sm"
+                          className="glass-input h-11 w-full rounded-field px-3 pl-9 text-base text-foreground [color-scheme:dark] lg:h-10 lg:text-sm"
                           aria-invalid={Boolean(fieldErrors.dates)}
                         />
                       </div>
@@ -841,7 +841,7 @@ export function ImportTrackModal({  open,
                           value={endDate}
                           min={startDate || undefined}
                           onChange={(event) => setEndDateValue(event.target.value)}
-                          className="glass-input h-11 w-full rounded-field px-3 pl-9 text-base text-foreground [color-scheme:dark] md:h-10 md:text-sm"
+                          className="glass-input h-11 w-full rounded-field px-3 pl-9 text-base text-foreground [color-scheme:dark] lg:h-10 lg:text-sm"
                           aria-invalid={Boolean(fieldErrors.dates)}
                           aria-describedby={fieldErrors.dates ? "trk-dates-error" : undefined}
                         />
@@ -970,7 +970,7 @@ export function ImportTrackModal({  open,
                             setPasteStartDate(event.target.value);
                             setPasteErrors((current) => ({ ...current, pasteDates: undefined }));
                           }}
-                          className="glass-input h-11 w-full rounded-field px-3 pl-9 text-base text-foreground [color-scheme:dark] md:h-10 md:text-sm"
+                          className="glass-input h-11 w-full rounded-field px-3 pl-9 text-base text-foreground [color-scheme:dark] lg:h-10 lg:text-sm"
                           aria-invalid={Boolean(pasteErrors.pasteDates)}
                         />
                       </div>
@@ -990,7 +990,7 @@ export function ImportTrackModal({  open,
                             setPasteEndDate(event.target.value);
                             setPasteErrors((current) => ({ ...current, pasteDates: undefined }));
                           }}
-                          className="glass-input h-11 w-full rounded-field px-3 pl-9 text-base text-foreground [color-scheme:dark] md:h-10 md:text-sm"
+                          className="glass-input h-11 w-full rounded-field px-3 pl-9 text-base text-foreground [color-scheme:dark] lg:h-10 lg:text-sm"
                           aria-invalid={Boolean(pasteErrors.pasteDates)}
                         />
                       </div>
@@ -1096,7 +1096,7 @@ export function ImportTrackModal({  open,
                     type="date"
                     value={startDate}
                     onChange={(event) => setStartDateValue(event.target.value)}
-                    className="glass-input h-11 w-full rounded-field px-3 text-base text-foreground [color-scheme:dark] md:h-10 md:text-sm"
+                    className="glass-input h-11 w-full rounded-field px-3 text-base text-foreground [color-scheme:dark] lg:h-10 lg:text-sm"
                   />
                 </div>
                 <div>
@@ -1109,7 +1109,7 @@ export function ImportTrackModal({  open,
                     value={endDate}
                     min={startDate || undefined}
                     onChange={(event) => setEndDateValue(event.target.value)}
-                    className="glass-input h-11 w-full rounded-field px-3 text-base text-foreground [color-scheme:dark] md:h-10 md:text-sm"
+                    className="glass-input h-11 w-full rounded-field px-3 text-base text-foreground [color-scheme:dark] lg:h-10 lg:text-sm"
                   />
                 </div>
               </div>

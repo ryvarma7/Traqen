@@ -79,7 +79,7 @@ export function NotesInline({
               type="button"
               disabled={busy}
               onClick={save}
-              className="glass-btn-base glass-btn-primary h-11 rounded-field px-3.5 text-sm md:h-9"
+              className="glass-btn-base glass-btn-primary h-11 rounded-field px-3.5 text-sm lg:h-9"
             >
               {busy ? "Saving…" : "Save notes"}
             </button>
@@ -89,7 +89,7 @@ export function NotesInline({
                 haptics.tapLight();
                 setEditing(false);
               }}
-              className="glass-btn-base glass-btn-outline h-11 rounded-field px-3.5 text-sm md:h-9"
+              className="glass-btn-base glass-btn-outline h-11 rounded-field px-3.5 text-sm lg:h-9"
             >
               Cancel
             </button>

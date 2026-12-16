@@ -12,6 +12,9 @@ import { TasksPanel } from "../../components/hub/tasks-panel";
 import { NotesCarousel } from "../../components/hub/notes-carousel";
 import { CalendarTimeline } from "../../components/hub/calendar-timeline";
 import { NavLoader, beginNav } from "../../components/shell/nav-loader";
+import { PageTransition } from "../../components/shell/page-transition";
+import { ProfileProvider } from "../../lib/profile-store";
+import { LearningPlanBackgroundProvider } from "../../components/tracks/learning-plan-background";
 
 const count = 120;
 const notes = Array.from({ length: count }, (_, i) => ({
@@ -45,11 +48,12 @@ function Fixture() {
     {section === "tasks" && <TasksView tasks={tasks} />}
     {section === "applications" && <ApplicationsView jobs={jobs} hackathons={[]} dropdownOptions={[]} />}
     {section === "calendar" && <CalendarView eventsByDate={eventsByDate} />}
-    {section === "tracks" && <TracksView tracks={tracks} />}
+    {section === "tracks" && <LearningPlanBackgroundProvider><TracksView tracks={tracks} /></LearningPlanBackgroundProvider>}
     {section === "track-detail" && <TrackDetailView track={tracks[0]} phases={phases} items={items} />}
     {section === "auth" && <AuthBackground />}
     {section === "hub" && <div><TasksPanel tasks={tasks.slice(0, 5)} /><NotesCarousel notes={notes.slice(0, 24)} /><CalendarTimeline eventsByDate={eventsByDate} /></div>}
     {section === "shell" && <div className="relative" style={{ width: "100%", height: 5000 }}><button onClick={beginNav}>Start navigation</button><NavLoader /></div>}
+    {section === "shell-full" && <ProfileProvider><PageTransition><div className="h-[2000px]" /></PageTransition></ProfileProvider>}
   </main></MotionProvider>;
 }
 createRoot(document.getElementById("root")).render(<Fixture />);

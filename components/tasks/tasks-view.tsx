@@ -152,7 +152,7 @@ export function TasksView({
             whileTap={{ scale: 0.97 }}
             type="button"
             onClick={() => setSheet({ open: true, editing: null, preset: "To do" })}
-            className="mt-4 glass-btn-base glass-btn-primary h-11 gap-2 rounded-field px-4 text-sm md:h-10"
+            className="mt-4 glass-btn-base glass-btn-primary h-11 gap-2 rounded-field px-4 text-sm"
           >
             <Plus className="h-4 w-4" /> Add task
           </motion.button>
@@ -171,7 +171,7 @@ export function TasksView({
                   type="button"
                   onClick={() => toggleSort(o.key)}
                   className={cn(
-                    "relative z-10 min-h-11 rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors md:min-h-0",
+                    "relative z-10 min-h-11 rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors lg:min-h-0",
                     sortKey === o.key
                       ? "border border-white/10 bg-white/[0.06] text-foreground"
                       : "border border-transparent text-muted-foreground hover:text-foreground"
@@ -189,7 +189,7 @@ export function TasksView({
                 haptics.selection();
                 setSortAsc((v) => !v);
               }}
-              className="glass-btn-base glass-btn-outline flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground hover:text-foreground md:h-9 md:w-9"
+              className="glass-btn-base glass-btn-outline flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground hover:text-foreground lg:h-9 lg:w-9"
             >
               {sortAsc ? (
                 <ArrowUpNarrowWide className="h-4 w-4" />
@@ -230,7 +230,7 @@ export function TasksView({
                                 whileTap={{ scale: 0.97 }}
                                 type="button"
                                 onClick={() => moveTask(task, s)}
-                                className="glass-btn-base glass-btn-outline rounded-full px-2.5 py-0.5 text-2xs font-medium text-muted-foreground hover:text-foreground"
+                                className="glass-btn-base glass-btn-outline min-h-11 rounded-full px-3 py-0.5 text-2xs font-medium text-muted-foreground hover:text-foreground lg:min-h-0 lg:px-2.5"
                               >
                                 → {s}
                               </motion.button>

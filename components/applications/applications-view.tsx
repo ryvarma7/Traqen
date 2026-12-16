@@ -219,7 +219,7 @@ export function ApplicationsView({
                   setStatusFilter("All");
                 }}
                 className={cn(
-                  "relative z-10 min-h-11 flex-1 rounded-[7px] px-4 py-2 text-sm font-medium capitalize transition-colors md:min-h-0 md:flex-none md:min-w-[120px] md:py-1.5",
+                  "relative z-10 min-h-11 flex-1 rounded-[7px] px-4 py-2 text-sm font-medium capitalize transition-colors lg:min-h-0 lg:flex-none lg:min-w-[120px] lg:py-1.5",
                   isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -329,7 +329,7 @@ export function ApplicationsView({
                             <button
                               type="button"
                               aria-label="Edit"
-                              className="glass-btn-base glass-btn-ghost rounded-field p-1.5 text-muted-foreground opacity-0 transition-all hover:text-foreground group-hover:opacity-100"
+                              className="glass-btn-base glass-btn-ghost flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground opacity-0 transition-all hover:text-foreground group-hover:opacity-100 lg:h-7 lg:w-7"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 haptics.tap();
@@ -361,7 +361,7 @@ export function ApplicationsView({
                                 <motion.button
                                   whileTap={{ scale: 0.97 }}
                                   type="button"
-                                  className="glass-btn-base glass-btn-outline mt-4 h-11 gap-2 rounded-field px-3.5 text-sm font-medium text-foreground md:h-9"
+                                  className="glass-btn-base glass-btn-outline mt-4 h-11 gap-2 rounded-field px-3.5 text-sm font-medium text-foreground lg:h-9"
                                   onClick={() => {
                                     haptics.tap();
                                     setSheet({ open: true, editing: row.id });
@@ -513,7 +513,7 @@ function SortableHeader({
         type="button"
         onClick={onClick}
         className={cn(
-          "inline-flex items-center gap-1 transition-colors hover:text-foreground",
+          "inline-flex min-h-11 items-center gap-1 transition-colors hover:text-foreground lg:min-h-0",
           active && "text-foreground font-semibold"
         )}
       >

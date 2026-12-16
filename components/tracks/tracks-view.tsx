@@ -169,7 +169,7 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
               }}
               aria-pressed={filter === option.key}
               className={cn(
-                "focus-ring min-h-11 shrink-0 rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors md:min-h-0",
+                "focus-ring min-h-11 min-w-11 shrink-0 rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors lg:min-h-0 lg:min-w-0",
                 filter === option.key
                   ? "border border-white/10 bg-white/[0.06] text-foreground"
                   : "border border-transparent text-muted-foreground hover:text-foreground"
@@ -195,7 +195,7 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
               }}
               aria-pressed={sort === option.key}
               className={cn(
-                "focus-ring min-h-11 shrink-0 rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors md:min-h-0",
+                "focus-ring min-h-11 min-w-11 shrink-0 rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors lg:min-h-0 lg:min-w-0",
                 sort === option.key
                   ? "border border-white/10 bg-white/[0.06] text-foreground"
                   : "border border-transparent text-muted-foreground hover:text-foreground"
