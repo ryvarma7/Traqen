@@ -172,7 +172,7 @@ export function NotesView({ notes }: { notes: NoteListItem[] }) {
             whileTap={{ scale: 0.97 }}
             type="button"
             onClick={openNew}
-            className="mt-4 glass-btn-base glass-btn-primary h-10 gap-2 rounded-field px-4 text-sm"
+            className="mt-4 glass-btn-base glass-btn-primary h-11 gap-2 rounded-field px-4 text-sm md:h-10"
           >
             <Plus className="h-4 w-4" /> Add note
           </motion.button>
@@ -192,7 +192,7 @@ export function NotesView({ notes }: { notes: NoteListItem[] }) {
 
       {/* Full view on mobile, centered on desktop — same view turns editable */}
       <ModalShell open={overlayOpen} onClose={close} variant={isMobile ? "sheet" : "centered"}>
-        <div className="flex shrink-0 items-center justify-between border-b border-border bg-muted/60 px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between border-b border-border bg-muted/60 px-4 py-3.5 md:px-5">
           {editing || creating ? (
             <Input
               value={title}
@@ -224,7 +224,7 @@ export function NotesView({ notes }: { notes: NoteListItem[] }) {
           </motion.button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 md:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
           {editing || creating ? (
             <div className="space-y-4">
               <Textarea
@@ -283,7 +283,7 @@ export function NotesView({ notes }: { notes: NoteListItem[] }) {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-muted/60 px-5 pb-safe pt-3.5 md:pb-3.5">
+        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-muted/60 px-4 pb-safe pt-3.5 md:px-5 md:pb-3.5">
           {editing || creating ? (
             <>
               <Button size="lg" className="flex-1" disabled={busy} onClick={save}>

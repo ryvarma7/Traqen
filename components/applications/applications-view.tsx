@@ -31,7 +31,7 @@ import { daysUntil } from "@/lib/dates";
 import { DEFAULT_OPTIONS, optionsForField } from "@/lib/defaults";
 import { haptics } from "@/lib/haptics";
 import { useIsMobile } from "@/lib/hooks";
-import { blurIn, blurInTransition, itemVariants, listVariants } from "@/lib/motion";
+import { blurIn, blurInTransition } from "@/lib/motion";
 import { priorityRank } from "@/lib/priority";
 import { cn, safeHttpUrl } from "@/lib/utils";
 import type { DropdownOption, Hackathon, JobApplication } from "@/lib/types";
@@ -219,7 +219,7 @@ export function ApplicationsView({
                   setStatusFilter("All");
                 }}
                 className={cn(
-                  "relative z-10 flex-1 rounded-[7px] px-4 py-2 text-sm font-medium capitalize transition-colors md:flex-none md:min-w-[120px] md:py-1.5",
+                  "relative z-10 min-h-11 flex-1 rounded-[7px] px-4 py-2 text-sm font-medium capitalize transition-colors md:min-h-0 md:flex-none md:min-w-[120px] md:py-1.5",
                   isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -262,11 +262,8 @@ export function ApplicationsView({
         /* Desktop table — only the active responsive tree is mounted. */
         <div className="hidden overflow-hidden rounded-card glass-section md:block">
           <div className="overflow-x-auto">
-            <motion.table
+            <table
               key={tab}
-              variants={listVariants}
-              initial={reduceMotion ? false : "hidden"}
-              animate="visible"
               className="w-full min-w-[720px] border-separate border-spacing-0"
             >
               <thead className="border-b border-border bg-muted/60">
@@ -280,7 +277,7 @@ export function ApplicationsView({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row, index) => {
+                {rows.map((row) => {
                   const isJob = "company" in row;
                   const expanded = expandedId === row.id;
                   const name = isJob ? row.company : row.hackathon_name;
@@ -291,10 +288,6 @@ export function ApplicationsView({
                   return (
                     <React.Fragment key={row.id}>
                       <motion.tr
-                        variants={itemVariants}
-                        animate={reduceMotion ? blurIn.animate : undefined}
-                        transition={reduceMotion ? { duration: 0 } : undefined}
-                        custom={index}
                         layout={reduceMotion ? false : "position"}
                         layoutDependency={rows}
                         className="group cursor-pointer transition-colors"
@@ -368,7 +361,7 @@ export function ApplicationsView({
                                 <motion.button
                                   whileTap={{ scale: 0.97 }}
                                   type="button"
-                                  className="glass-btn-base glass-btn-outline mt-4 h-9 gap-2 rounded-field px-3.5 text-sm font-medium text-foreground"
+                                  className="glass-btn-base glass-btn-outline mt-4 h-11 gap-2 rounded-field px-3.5 text-sm font-medium text-foreground md:h-9"
                                   onClick={() => {
                                     haptics.tap();
                                     setSheet({ open: true, editing: row.id });
@@ -386,19 +379,16 @@ export function ApplicationsView({
                   );
                 })}
               </tbody>
-            </motion.table>
+            </table>
           </div>
         </div>
       ) : (
         /* Mobile card stack */
-        <motion.div
+        <div
           key={`${tab}-cards`}
-          variants={listVariants}
-          initial={reduceMotion ? false : "hidden"}
-          animate="visible"
           className="space-y-2.5 md:hidden"
         >
-          {rows.map((row, index) => {
+          {rows.map((row) => {
             const isJob = "company" in row;
             const expanded = expandedId === row.id;
             const name = isJob ? row.company : row.hackathon_name;
@@ -406,10 +396,6 @@ export function ApplicationsView({
             return (
               <motion.div
                 key={row.id}
-                variants={itemVariants}
-                animate={reduceMotion ? blurIn.animate : undefined}
-                transition={reduceMotion ? { duration: 0 } : undefined}
-                custom={index}
                 layout={reduceMotion ? false : "position"}
                 layoutDependency={rows}
                 className="rounded-card glass-tile glass-tile-hover overflow-hidden"
@@ -472,7 +458,7 @@ export function ApplicationsView({
               </motion.div>
             );
           })}
-        </motion.div>
+        </div>
       )}
 
       {/* Floating add button */}

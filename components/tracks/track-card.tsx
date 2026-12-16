@@ -8,7 +8,6 @@ import { CountdownPill } from "@/components/shared/countdown-pill";
 import { useMotionPreferences } from "@/components/shared/motion-provider";
 import { formatShortDate } from "@/lib/dates";
 import { haptics } from "@/lib/haptics";
-import { blurIn, itemVariants } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type TrackCardData = {
@@ -41,11 +40,11 @@ const STATUS_TONES: Record<TrackCardData["status"], string> = {
  */
 export function TrackCard({
   track,
-  index,
   onDelete,
 }: {
   track: TrackCardData;
-  index: number;
+  /** Kept for callers that pass list position; positioning is handled by layout. */
+  index?: number;
   onDelete: (track: TrackCardData) => void;
 }) {
   const reduceMotion = useMotionPreferences();
@@ -53,11 +52,6 @@ export function TrackCard({
 
   return (
     <motion.div
-      custom={index}
-      variants={reduceMotion ? undefined : itemVariants}
-      initial={reduceMotion ? false : undefined}
-      animate={reduceMotion ? blurIn.animate : undefined}
-      transition={reduceMotion ? { duration: 0 } : undefined}
       layout={reduceMotion ? false : "position"}
       className="h-full"
     >
@@ -120,14 +114,8 @@ export function TrackCard({
               </span>
             </div>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/8">
-              <motion.div
-                initial={reduceMotion ? false : { scaleX: 0 }}
-                animate={{ scaleX: pct / 100 }}
-                transition={
-                  reduceMotion
-                    ? { duration: 0 }
-                    : { duration: 0.7, ease: "easeOut", delay: 0.15 }
-                }
+              <div
+                style={{ transform: `scaleX(${pct / 100})` }}
                 className="h-full w-full origin-left rounded-full bg-white"
               />
             </div>
@@ -151,7 +139,7 @@ export function TrackCard({
             haptics.tap();
             onDelete(track);
           }}
-          className="focus-ring absolute bottom-2 right-3 rounded-field p-1.5 text-muted-foreground/50 transition-colors hover:bg-danger-soft/60 hover:text-danger"
+          className="focus-ring absolute bottom-1 right-1 flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground/50 transition-colors hover:bg-danger-soft/60 hover:text-danger"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>

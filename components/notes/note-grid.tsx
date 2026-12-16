@@ -7,7 +7,6 @@ import { Eye, EyeOff, Pin } from "lucide-react";
 import { ColorDot } from "@/components/notes/color-dot";
 import { useMotionPreferences } from "@/components/shared/motion-provider";
 import { relativeTime } from "@/lib/dates";
-import { blurIn, itemVariants, listItemTransition, listVariants } from "@/lib/motion";
 import type { NoteListItem } from "@/lib/types";
 
 type NoteGridProps = {
@@ -29,13 +28,8 @@ export const NoteGrid = React.memo(function NoteGrid({
   const reducedMotion = useMotionPreferences();
 
   return (
-    <motion.div
-      variants={listVariants}
-      initial={reducedMotion ? false : "hidden"}
-      animate="visible"
-      className="columns-1 gap-3.5 sm:columns-2 lg:columns-3"
-    >
-      {notes.map((note, index) => {
+    <div className="columns-1 gap-3 sm:columns-2 lg:columns-3">
+      {notes.map((note) => {
         const hidden = privacy[note.id] ?? note.private;
         const pending = privacyPending[note.id];
 
@@ -43,11 +37,6 @@ export const NoteGrid = React.memo(function NoteGrid({
           <motion.div
             key={note.id}
             layout={reducedMotion ? false : "position"}
-            variants={itemVariants}
-            custom={index}
-            initial={reducedMotion ? false : "hidden"}
-            animate={reducedMotion ? blurIn.animate : "visible"}
-            transition={reducedMotion ? { duration: 0 } : listItemTransition(index)}
             whileTap={reducedMotion ? undefined : { scale: 0.97 }}
             role="button"
             tabIndex={0}
@@ -59,7 +48,7 @@ export const NoteGrid = React.memo(function NoteGrid({
                 onOpen(note);
               }
             }}
-            className="mb-3.5 flex min-h-32 w-full cursor-pointer break-inside-avoid flex-col rounded-card glass-tile glass-tile-hover p-4 text-left"
+            className="mb-3 flex min-h-32 w-full cursor-pointer break-inside-avoid flex-col rounded-card glass-tile glass-tile-hover p-4 text-left"
           >
             <div className="flex flex-wrap items-center gap-2">
               {note.color !== "gray" && <ColorDot color={note.color} />}
@@ -110,6 +99,6 @@ export const NoteGrid = React.memo(function NoteGrid({
           </motion.div>
         );
       })}
-    </motion.div>
+    </div>
   );
 });

@@ -356,7 +356,7 @@ export function PhaseTasks({
                 onEditPhase(progress.phase);
               }}
               aria-label={`Edit phase ${progress.phase.title}`}
-              className="focus-ring -mr-1 flex h-9 w-9 items-center justify-center rounded-field text-muted-foreground/70 transition-colors hover:text-foreground"
+              className="focus-ring -mr-2 flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground/70 transition-colors hover:text-foreground"
             >
               <Pencil className="h-3.5 w-3.5" />
             </button>

@@ -99,7 +99,7 @@ export function CalendarView({
 
   return (
     <div className="glass-section rounded-card p-3 sm:p-4 md:p-5 lg:p-6">
-      <div className="mb-4 flex items-center justify-between gap-2 sm:mb-5">
+      <div className="mb-4 flex items-center justify-between gap-1.5 sm:mb-5 sm:gap-2">
         <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg md:text-xl">
           {monthLabel}
         </h2>
@@ -307,7 +307,7 @@ function EventRow({ event }: { event: CalendarEvent }) {
         href={event.href}
         onClick={() => haptics.tap()}
         className={cn(
-          "glass-tile flex items-center gap-2.5 rounded-field px-3 py-2.5 transition-all hover:shadow-lift",
+          "glass-tile flex min-h-11 items-center gap-2.5 rounded-field px-3 py-2.5 transition-all hover:shadow-lift",
           event.done && "opacity-50"
         )}
       >

@@ -24,7 +24,7 @@ import { useCreateShortcut, usePendingCreate } from "@/lib/create-bus";
 import { daysUntil } from "@/lib/dates";
 import { haptics } from "@/lib/haptics";
 import { useIsMobile } from "@/lib/hooks";
-import { blurIn, blurInTransition, itemVariants, listVariants } from "@/lib/motion";
+import { blurInTransition } from "@/lib/motion";
 import { priorityRank } from "@/lib/priority";
 import { TASK_STATUSES, type Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -152,7 +152,7 @@ export function TasksView({
             whileTap={{ scale: 0.97 }}
             type="button"
             onClick={() => setSheet({ open: true, editing: null, preset: "To do" })}
-            className="mt-4 glass-btn-base glass-btn-primary h-10 gap-2 rounded-field px-4 text-sm"
+            className="mt-4 glass-btn-base glass-btn-primary h-11 gap-2 rounded-field px-4 text-sm md:h-10"
           >
             <Plus className="h-4 w-4" /> Add task
           </motion.button>
@@ -160,7 +160,7 @@ export function TasksView({
       ) : (
         <>
           {/* Sort control — the kanban has no table headers to click. */}
-          <div className="mb-3 flex items-center justify-end gap-2">
+          <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
             <span className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
               Sort
             </span>
@@ -171,7 +171,7 @@ export function TasksView({
                   type="button"
                   onClick={() => toggleSort(o.key)}
                   className={cn(
-                    "relative z-10 rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors",
+                    "relative z-10 min-h-11 rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors md:min-h-0",
                     sortKey === o.key
                       ? "border border-white/10 bg-white/[0.06] text-foreground"
                       : "border border-transparent text-muted-foreground hover:text-foreground"
@@ -189,7 +189,7 @@ export function TasksView({
                 haptics.selection();
                 setSortAsc((v) => !v);
               }}
-              className="glass-btn-base glass-btn-outline flex h-9 w-9 items-center justify-center rounded-field text-muted-foreground hover:text-foreground"
+              className="glass-btn-base glass-btn-outline flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground hover:text-foreground md:h-9 md:w-9"
             >
               {sortAsc ? (
                 <ArrowUpNarrowWide className="h-4 w-4" />
@@ -214,19 +214,10 @@ export function TasksView({
                         {group.length}
                       </span>
                     </div>
-                    <motion.div
-                      variants={listVariants}
-                      initial={reduceMotion ? false : "hidden"}
-                      animate="visible"
-                      className="space-y-2.5"
-                    >
-                      {group.map((task, index) => (
+                    <div className="space-y-2.5">
+                      {group.map((task) => (
                         <motion.div
                           key={task.id}
-                          variants={itemVariants}
-                          animate={reduceMotion ? blurIn.animate : undefined}
-                          transition={reduceMotion ? { duration: 0 } : undefined}
-                          custom={index}
                           layout={reduceMotion ? false : "position"}
                           layoutDependency={groups}
                           className="rounded-card glass-tile glass-tile-hover p-3.5"
@@ -252,7 +243,7 @@ export function TasksView({
                           Nothing here
                         </div>
                       )}
-                    </motion.div>
+                    </div>
                   </section>
                 );
               })}
@@ -300,19 +291,10 @@ export function TasksView({
                             transition={reduceMotion ? { duration: 0 } : blurInTransition}
                             className="overflow-hidden"
                           >
-                            <motion.div
-                              variants={listVariants}
-                              initial={reduceMotion ? false : "hidden"}
-                              animate="visible"
-                              className="space-y-2.5 border-t border-border p-3"
-                            >
-                              {group.map((task, index) => (
+                            <div className="space-y-2.5 border-t border-border p-3">
+                              {group.map((task) => (
                                 <motion.div
                                   key={task.id}
-                                  variants={itemVariants}
-                                  animate={reduceMotion ? blurIn.animate : undefined}
-                                  transition={reduceMotion ? { duration: 0 } : undefined}
-                                  custom={index}
                                   layout={reduceMotion ? false : "position"}
                                   layoutDependency={groups}
                                   className="rounded-field glass-tile p-3"
@@ -342,7 +324,7 @@ export function TasksView({
                                   Nothing here
                                 </p>
                               )}
-                            </motion.div>
+                            </div>
                           </motion.div>
                         )}
                       </AnimatePresence>

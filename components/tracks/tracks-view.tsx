@@ -16,7 +16,6 @@ import {
   usePendingTrackPlanResume,
 } from "@/lib/create-bus";
 import { haptics } from "@/lib/haptics";
-import { listVariants } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useLearningPlanBackground } from "@/components/tracks/learning-plan-background";
 
@@ -138,7 +137,7 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
             whileTap={reduceMotion ? undefined : { scale: 0.97 }}
             type="button"
             onClick={() => setImportOpen(true)}
-            className="mt-5 glass-btn-base glass-btn-primary h-10 gap-2 rounded-field px-4 text-sm"
+            className="mt-5 glass-btn-base glass-btn-primary h-11 gap-2 rounded-field px-4 text-sm md:h-10"
           >
             <Plus className="h-4 w-4" /> Create a learning plan
           </motion.button>
@@ -154,9 +153,9 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
     <div className="relative pb-24 md:pb-28">
       {/* Filter and sort. The list has no table headers to click, so the
           controls sit above the grid. */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
         <div
-          className="relative inline-flex rounded-field border border-border bg-muted/60 p-1"
+          className="no-scrollbar relative inline-flex w-full overflow-x-auto rounded-field border border-border bg-muted/60 p-1 sm:w-auto"
           role="group"
           aria-label="Filter tracks"
         >
@@ -170,7 +169,7 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
               }}
               aria-pressed={filter === option.key}
               className={cn(
-                "focus-ring rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors",
+                "focus-ring min-h-11 shrink-0 rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors md:min-h-0",
                 filter === option.key
                   ? "border border-white/10 bg-white/[0.06] text-foreground"
                   : "border border-transparent text-muted-foreground hover:text-foreground"
@@ -182,7 +181,7 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
         </div>
 
         <div
-          className="relative inline-flex rounded-field border border-border bg-muted/60 p-1"
+          className="no-scrollbar relative inline-flex w-full overflow-x-auto rounded-field border border-border bg-muted/60 p-1 sm:w-auto"
           role="group"
           aria-label="Sort tracks"
         >
@@ -196,7 +195,7 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
               }}
               aria-pressed={sort === option.key}
               className={cn(
-                "focus-ring rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors",
+                "focus-ring min-h-11 shrink-0 rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors md:min-h-0",
                 sort === option.key
                   ? "border border-white/10 bg-white/[0.06] text-foreground"
                   : "border border-transparent text-muted-foreground hover:text-foreground"
@@ -213,21 +212,15 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
           No tracks in this view.
         </p>
       ) : (
-        <motion.div
-          variants={reduceMotion ? undefined : listVariants}
-          initial={reduceMotion ? false : "hidden"}
-          animate={reduceMotion ? undefined : "visible"}
-          className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
-        >
-          {visible.map((track, index) => (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {visible.map((track) => (
             <TrackCard
               key={track.id}
               track={track}
-              index={index}
               onDelete={(card) => setPendingDelete(card)}
             />
           ))}
-        </motion.div>
+        </div>
       )}
 
       {/* Floating create button */}

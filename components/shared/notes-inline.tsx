@@ -59,7 +59,7 @@ export function NotesInline({
             type="button"
             aria-label="Edit notes"
             onClick={start}
-            className="rounded-field p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
@@ -79,7 +79,7 @@ export function NotesInline({
               type="button"
               disabled={busy}
               onClick={save}
-              className="glass-btn-base glass-btn-primary h-9 rounded-field px-3.5 text-sm"
+              className="glass-btn-base glass-btn-primary h-11 rounded-field px-3.5 text-sm md:h-9"
             >
               {busy ? "Saving…" : "Save notes"}
             </button>
@@ -89,7 +89,7 @@ export function NotesInline({
                 haptics.tapLight();
                 setEditing(false);
               }}
-              className="glass-btn-base glass-btn-outline h-9 rounded-field px-3.5 text-sm"
+              className="glass-btn-base glass-btn-outline h-11 rounded-field px-3.5 text-sm md:h-9"
             >
               Cancel
             </button>
