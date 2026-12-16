@@ -64,6 +64,7 @@ as $$
 declare
   v_uid uuid := auth.uid();
   v_email text;
+  v_provider text;
   v_base text;
   v_candidate text;
 begin
@@ -71,11 +72,20 @@ begin
     return null;
   end if;
 
+  select u.email, coalesce(u.raw_app_meta_data ->> 'provider', '')
+    into v_email, v_provider
+    from auth.users u where u.id = v_uid;
+
+  -- Google is the only supported sign-in. Reject any other provider session
+  -- (e.g. an email/password signup) before a profile is created for it.
+  if v_provider <> 'google' then
+    raise exception 'Only Google sign-in is supported' using errcode = '42501';
+  end if;
+
   if exists (select 1 from public.profiles p where p.id = v_uid) then
     return null;
   end if;
 
-  select u.email into v_email from auth.users u where u.id = v_uid;
   if v_email is null then
     return null;
   end if;
@@ -86,21 +96,14 @@ begin
     v_base := 'user';
   end if;
 
-  -- No unique constraint on username, so there is nothing to collide with. The
-  -- exception branch is belt-and-braces only: the primary key on id is always
-  -- fresh for a brand-new account.
+  -- Concurrent first-login calls (duplicate tabs, a retried callback) must
+  -- not fail: the insert is idempotent and the winner's username is returned.
   v_candidate := v_base;
-  begin
-    insert into public.profiles (id, username, email_internal, auth_provider)
-    values (v_uid, v_candidate, v_email, 'google');
-    return v_candidate;
-  exception when unique_violation then
-    null;
-  end;
-
-  v_candidate := v_base || floor(random() * 9000 + 1000)::int::text;
   insert into public.profiles (id, username, email_internal, auth_provider)
-  values (v_uid, v_candidate, v_email, 'google');
+  values (v_uid, v_candidate, v_email, 'google')
+  on conflict (id) do nothing;
+
+  select p.username into v_candidate from public.profiles p where p.id = v_uid;
   return v_candidate;
 end;
 $$;
@@ -127,7 +130,8 @@ begin
      or char_length(p_username) < 2
      or char_length(p_username) > 30
      or btrim(p_username) <> p_username
-     or p_username ~ '[[:cntrl:]]' then
+     or p_username ~ '[[:cntrl:]]'
+     or p_username ~ '^[[:space:][:punct:]]' then
     raise exception 'Invalid profile username' using errcode = '22023';
   end if;
 
@@ -326,6 +330,8 @@ create table if not exists public.track_phases (
   position int not null default 0 check (position >= 0),
   title text not null,
   description text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now(),
   unique (id, track_id, user_id),
   constraint track_phases_track_owner_fkey
     foreign key (track_id, user_id)
@@ -398,6 +404,7 @@ declare
   v_description text;
   v_resource_url text;
   v_target_date date;
+  v_estimated_minutes integer;
   v_phase_index integer;
   v_item_index integer;
   v_total_items integer := 0;
@@ -417,7 +424,7 @@ begin
   if p_phases is null
      or jsonb_typeof(p_phases) is distinct from 'array'
      or jsonb_array_length(p_phases) < 1
-     or jsonb_array_length(p_phases) > 12 then
+     or jsonb_array_length(p_phases) > 20 then
     raise exception 'Invalid track phase count' using errcode = '22023';
   end if;
 
@@ -439,12 +446,12 @@ begin
        or v_items is null
        or jsonb_typeof(v_items) is distinct from 'array'
        or jsonb_array_length(v_items) < 1
-       or jsonb_array_length(v_items) > 16 then
+       or jsonb_array_length(v_items) > 24 then
       raise exception 'Invalid track phase' using errcode = '22023';
     end if;
 
     v_total_items := v_total_items + jsonb_array_length(v_items);
-    if v_total_items > 96 then
+    if v_total_items > 160 then
       raise exception 'Track contains too many steps' using errcode = '22023';
     end if;
 
@@ -458,6 +465,7 @@ begin
       v_description := nullif(v_item ->> 'description', '');
       v_resource_url := nullif(btrim(v_item ->> 'resource_url'), '');
       v_target_date := null;
+      v_estimated_minutes := null;
 
       if jsonb_typeof(v_item) is distinct from 'object'
          or v_title is null
@@ -468,6 +476,12 @@ begin
         raise exception 'Invalid track step' using errcode = '22023';
       end if;
 
+      if nullif(v_item ->> 'estimated_minutes', '') is not null then
+        v_estimated_minutes := (v_item ->> 'estimated_minutes')::integer;
+        if v_estimated_minutes < 5 or v_estimated_minutes > 480 then
+          raise exception 'Invalid track step estimate' using errcode = '22023';
+        end if;
+      end if;
       if nullif(v_item ->> 'target_date', '') is not null then
         v_target_date := (v_item ->> 'target_date')::date;
         if v_target_date < p_start_date or (p_end_date is not null and v_target_date > p_end_date) then
@@ -476,7 +490,7 @@ begin
       end if;
 
       insert into public.track_items (
-        track_id, phase_id, user_id, position, title, description, resource_url, target_date, status
+        track_id, phase_id, user_id, position, title, description, resource_url, target_date, estimated_minutes, status
       )
       values (
         v_track_id,
@@ -487,6 +501,7 @@ begin
         v_description,
         v_resource_url,
         v_target_date,
+        v_estimated_minutes,
         'To do'
       );
     end loop;
@@ -556,6 +571,13 @@ begin
      and target_date is not null;
   get diagnostics v_moved = row_count;
 
+  update public.learning_tracks
+     set start_date = start_date + v_delta,
+         end_date = case when end_date is not null then end_date + v_delta else null end,
+         updated_at = now()
+   where id = p_track_id
+     and user_id = v_user_id;
+
   return query select v_moved, v_delta;
 end;
 $$;
@@ -568,7 +590,7 @@ returns table (track_id uuid)
 language plpgsql
 security invoker
 set search_path = ''
-as $$
+as $
 declare
   v_user_id uuid := auth.uid();
   v_track_id uuid;
@@ -591,28 +613,28 @@ begin
     raise exception 'Track step not found' using errcode = 'P0002';
   end if;
 
-  update public.track_items
+  update public.track_items i
      set status = p_status,
          updated_at = now()
-   where id = p_item_id
-     and user_id = v_user_id;
+   where i.id = p_item_id
+     and i.user_id = v_user_id;
 
-  select count(*)::integer, coalesce(bool_and(status = 'Done'), false)
+  select count(*)::integer, coalesce(bool_and(i.status = 'Done'), false)
     into v_item_count, v_done
-    from public.track_items
-   where track_id = v_track_id
-     and user_id = v_user_id;
+    from public.track_items i
+   where i.track_id = v_track_id
+     and i.user_id = v_user_id;
 
-  update public.learning_tracks
+  update public.learning_tracks t
      set status = case when v_item_count > 0 and v_done then 'Completed' else 'In progress' end,
          updated_at = now()
-   where id = v_track_id
-     and user_id = v_user_id
-     and status <> 'On hold';
+   where t.id = v_track_id
+     and t.user_id = v_user_id
+     and t.status <> 'On hold';
 
   return query select v_track_id;
 end;
-$$;
+$;
 
 create or replace function public.reorder_track_items(
   p_item_id uuid,
@@ -767,6 +789,32 @@ begin
 end;
 $$;
 
+create or replace function public.next_track_item_position(p_phase_id uuid)
+returns integer
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_position integer;
+begin
+  if v_user_id is null then
+    raise exception 'Not authenticated' using errcode = '42501';
+  end if;
+  select coalesce(max(i.position), -1) + 1
+    into v_position
+    from public.track_items i
+   where i.phase_id = p_phase_id
+     and i.user_id = v_user_id;
+  return v_position;
+end;
+$$;
+
+grant execute on function public.next_track_item_position(uuid) to authenticated;
+revoke all on function public.next_track_item_position(uuid) from public, anon;
+
 grant execute on function public.create_learning_track(text, text, date, date, jsonb) to authenticated;
 grant execute on function public.reschedule_learning_track(uuid, date) to authenticated;
 grant execute on function public.set_track_item_status(uuid, text) to authenticated;
@@ -878,8 +926,23 @@ as $$
    where caller.user_id is not null;
 $$;
 
+create or replace function public.refund_learning_plan_quota()
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.learning_plan_usage
+     set used = greatest(0, used - 1),
+         updated_at = now()
+   where user_id = auth.uid()
+     and usage_date = (now() at time zone 'UTC')::date;
+$$;
+
 grant execute on function public.consume_learning_plan_quota() to authenticated;
 revoke all on function public.consume_learning_plan_quota() from public, anon;
+grant execute on function public.refund_learning_plan_quota() to authenticated;
+revoke all on function public.refund_learning_plan_quota() from public, anon;
 grant execute on function public.get_learning_plan_quota() to authenticated;
 revoke all on function public.get_learning_plan_quota() from public, anon;
 
@@ -914,7 +977,7 @@ grant select (id, username, preferences) on public.profiles to authenticated;
 grant update (username, preferences) on public.profiles to authenticated;
 revoke all on public.dropdown_options, public.job_applications, public.hackathons,
   public.tasks, public.notes, public.learning_tracks, public.track_phases,
-  public.track_items, public.learning_plan_usage from anon;
+  public.track_items, public.learning_plan_usage from anon, authenticated;
 grant select, insert, update, delete on public.dropdown_options to authenticated;
 grant select, insert, update, delete on public.job_applications to authenticated;
 grant select, insert, update, delete on public.hackathons to authenticated;

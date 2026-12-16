@@ -38,12 +38,30 @@ export function CalendarView({
 }) {
   const isMobile = useIsMobile();
   const reduceMotion = useMotionPreferences();
-  const today = new Date();
-  const todayKey = dateKey(today);
+  const [today, setToday] = React.useState<Date | null>(null);
+  React.useEffect(() => {
+    setToday(new Date());
+  }, []);
+  const todayKey = today ? dateKey(today) : null;
   const [cursor, setCursor] = React.useState(
-    () => new Date(today.getFullYear(), today.getMonth(), 1)
+    () => new Date(today?.getFullYear() ?? new Date().getFullYear(), today?.getMonth() ?? new Date().getMonth(), 1)
   );
-  const [selectedKey, setSelectedKey] = React.useState<string | null>(todayKey);
+  const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
+
+  // Once mounted, select today if the user hasn't picked a day yet.
+  React.useEffect(() => {
+    if (!todayKey) return;
+    setSelectedKey((prev) => prev ?? todayKey);
+  }, [todayKey]);
+
+  // Keep the first paint off a server-clock month: jump to the browser's
+  // current month once the local date is known.
+  const syncedMonthRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!today || syncedMonthRef.current) return;
+    syncedMonthRef.current = true;
+    setCursor(new Date(today.getFullYear(), today.getMonth(), 1));
+  }, [today]);
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
@@ -102,8 +120,8 @@ export function CalendarView({
             type="button"
             onClick={() => {
               haptics.selection();
-              setCursor(new Date(today.getFullYear(), today.getMonth(), 1));
-              setSelectedKey(todayKey);
+              if (today) setCursor(new Date(today.getFullYear(), today.getMonth(), 1));
+              if (todayKey) setSelectedKey(todayKey);
             }}
             whileTap={reduceMotion ? undefined : { scale: 0.97 }}
             className="glass-btn-base glass-btn-outline min-h-11 rounded-field px-2.5 text-[11px] font-medium text-foreground sm:px-3 sm:text-xs"

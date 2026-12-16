@@ -4,8 +4,9 @@ import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, ExternalLink, Pencil } from "lucide-react";
 import { CountdownPill, countdownShowsDate } from "@/components/shared/countdown-pill";
-import { LoadingBar } from "@/components/shared/loading-bar";
+import { Spinner } from "@/components/shared/spinner";
 import { formatShortDate } from "@/lib/dates";
+import { formatMinutes } from "@/lib/track-plan";
 import { haptics } from "@/lib/haptics";
 import type { TrackItem } from "@/lib/types";
 import { cn, safeHttpUrl } from "@/lib/utils";
@@ -132,16 +133,25 @@ export function TrackTaskRow({
 
       {/* pl-9 lines the meta up with the title: the 44px checkbox carries a
           -ml-2, so its right edge — and the text column — sit at 36px. */}
-      {item.target_date && (
+      {(item.target_date || item.estimated_minutes) && (
         <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-9">
-          <CountdownPill date={item.target_date} />
-          {/* More than a week out the pill *is* the date — printing it again
-              beside the pill would show "Oct 30 Oct 30". */}
-          {!countdownShowsDate(item.target_date) && (
-            <span className="font-mono text-2xs tabular-nums text-muted-foreground">
-              {formatShortDate(item.target_date)}
-            </span>
+          {item.target_date && (
+            <>
+              <CountdownPill date={item.target_date} />
+              {/* More than a week out the pill *is* the date — printing it again
+                  beside the pill would show "Oct 30 Oct 30". */}
+              {!countdownShowsDate(item.target_date) && (
+                <span className="font-mono text-2xs tabular-nums text-muted-foreground">
+                  {formatShortDate(item.target_date)}
+                </span>
+              )}
+            </>
           )}
+          {item.estimated_minutes ? (
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-2xs tabular-nums text-muted-foreground">
+              ~{formatMinutes(item.estimated_minutes)}
+            </span>
+          ) : null}
         </div>
       )}
     </div>
@@ -184,7 +194,7 @@ function StatusCheckbox({
         transition={{ duration: 0.25, ease: "easeOut" }}
       >
         {busy ? (
-          <LoadingBar className="w-3.5" />
+          <Spinner />
         ) : (
           <AnimatePresence>
             {done && (

@@ -525,3 +525,38 @@ test("two tracks with the same date resolve the same way every time", () => {
   );
   assert.equal(first.trackId, second.trackId);
 });
+
+/* ── Today / overdue / estimates ───────────────────────────────────────── */
+
+const { todayItems, overdueItems, estimateMinutes, formatMinutes } = loadTs("lib/track-plan.ts");
+
+test("todayItems returns only open steps dated today", () => {
+  const items = [
+    makeItem({ id: "a", target_date: TODAY }),
+    makeItem({ id: "b", target_date: TODAY, status: "Done" }),
+    makeItem({ id: "c", target_date: "2026-10-30" }),
+  ];
+  assert.deepEqual(todayItems(items, TODAY).map((i) => i.id), ["a"]);
+});
+
+test("overdueItems returns open steps dated before today, oldest first", () => {
+  const items = [
+    makeItem({ id: "late", target_date: "2026-10-10" }),
+    makeItem({ id: "lates", target_date: "2026-10-05" }),
+    makeItem({ id: "future", target_date: "2026-10-30" }),
+    makeItem({ id: "done", target_date: "2026-10-01", status: "Done" }),
+  ];
+  assert.deepEqual(overdueItems(items, TODAY).map((i) => i.id), ["lates", "late"]);
+});
+
+test("estimateMinutes sums known estimates and returns null when none exist", () => {
+  assert.equal(estimateMinutes([{ estimated_minutes: 30 }, { estimated_minutes: 45 }]), 75);
+  assert.equal(estimateMinutes([{ estimated_minutes: null }]), null);
+  assert.equal(estimateMinutes([]), null);
+});
+
+test("formatMinutes prints compact durations", () => {
+  assert.equal(formatMinutes(45), "45m");
+  assert.equal(formatMinutes(60), "1h");
+  assert.equal(formatMinutes(90), "1h 30m");
+});

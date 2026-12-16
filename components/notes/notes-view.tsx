@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { Eye, EyeOff, LoaderCircle, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Spinner } from "@/components/shared/spinner";
+import { Eye, EyeOff, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { ColorDot, NOTE_COLORS } from "@/components/notes/color-dot";
 import { NoteGrid } from "@/components/notes/note-grid";
@@ -314,7 +315,7 @@ export function NotesView({ notes }: { notes: NoteListItem[] }) {
                   onClick={() => togglePrivacy(viewing)}
                 >
                   {privacyPending[viewing.id] ? (
-                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                    <Spinner />
                   ) : isHidden(viewing) ? (
                     <EyeOff className="h-4 w-4" />
                   ) : (

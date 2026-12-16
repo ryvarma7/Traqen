@@ -4,19 +4,37 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { safeActionError } from "@/lib/action-errors";
+import { isValidDateOnly } from "@/lib/dates";
 
 type ActionResult = { error?: string };
 
+/** Empty/whitespace-only form values become undefined before validation. */
+const optionalString = (max: number) =>
+  z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().trim().max(max).optional()
+  );
+
 const taskSchema = z.object({
   title: z.string().trim().min(1).max(500),
-  description: z.preprocess((value) => value === "" ? undefined : value, z.string().max(5000).optional()),
-  notes: z.preprocess((value) => value === "" ? undefined : value, z.string().max(5000).optional()),
+  description: optionalString(5000),
+  notes: optionalString(5000),
   status: z.enum(["To do", "In progress", "Done"]),
   priority: z.enum(["High", "Medium", "Low"]),
-  due_date: z.preprocess((value) => value === "" ? undefined : value, z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()),
-  category: z.preprocess((value) => value === "" ? undefined : value, z.string().max(200).optional()),
-  related_type: z.preprocess((value) => value === "" ? undefined : value, z.enum(["job", "hackathon"]).optional()),
-  related_name: z.preprocess((value) => value === "" ? undefined : value, z.string().trim().max(200).optional()),
+  due_date: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine(isValidDateOnly, "Expected a real calendar date")
+      .optional()
+  ),
+  category: optionalString(200),
+  related_type: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.enum(["job", "hackathon"]).optional()
+  ),
+  related_name: optionalString(200),
 });
 const idSchema = z.string().uuid();
 

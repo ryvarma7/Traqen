@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, CalendarSync, Check } from "lucide-react";
 import { toast } from "sonner";
 import { FormSheet } from "@/components/shared/form-sheet";
-import { LoadingBar } from "@/components/shared/loading-bar";
+import { Spinner } from "@/components/shared/spinner";
 import { rescheduleTrackItems } from "@/lib/actions/tracks";
 import { formatShortDate, todayISO } from "@/lib/dates";
 import { haptics } from "@/lib/haptics";
@@ -51,7 +51,12 @@ export function RescheduleSheet({
     const shift = applyReschedule(items, date);
 
     setBusy(true);
-    const result = await rescheduleTrackItems(trackId, date);
+    let result: { error?: string; moved?: number; delta?: number };
+    try {
+      result = await rescheduleTrackItems(trackId, date);
+    } catch {
+      result = { error: "We couldn't reschedule the track. Please try again." };
+    }
     setBusy(false);
 
     if (result.error) {
@@ -190,7 +195,7 @@ export function RescheduleSheet({
                   className="glass-btn-base glass-btn-primary h-11 gap-2 rounded-field px-5 text-sm disabled:opacity-60"
                 >
                   {busy ? (
-                    <LoadingBar className="h-1 w-10" />
+                    <Spinner />
                   ) : (
                     <Check className="h-4 w-4" />
                   )}

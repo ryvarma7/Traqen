@@ -22,6 +22,12 @@ import {
   type EnrichedStep,
 } from "@/lib/tracks/enrich";
 import { buildOutlineMessages, parseOutline } from "@/lib/tracks/outline";
+import {
+  buildConvertMessages,
+  convertPlanInputSchema,
+  parseConvertedTrack,
+  type ConvertPlanInput,
+} from "@/lib/tracks/convert";
 
 const DAILY_LEARNING_PLAN_LIMIT = 5;
 
@@ -39,7 +45,7 @@ const DAILY_LEARNING_PLAN_LIMIT = 5;
 // inside the limit with room to spare.
 const OUTLINE_TIMEOUT_MS = 160_000;
 const COMPACT_OUTLINE_TIMEOUT_MS = 30_000;
-const ENRICH_TIMEOUT_MS = 30_000;
+const ENRICH_TIMEOUT_MS = 45_000;
 /** Hard ceiling below the route's 240-second platform limit. */
 const PLAN_GENERATION_BUDGET_MS = 225_000;
 
@@ -155,6 +161,7 @@ export async function importTrack(
       description: item.description || null,
       resource_url:
         item.resource_url && item.resource_url !== "" ? item.resource_url : null,
+      estimated_minutes: item.estimated_minutes ?? null,
       target_date: item.absolute_date
         ? item.absolute_date
         : item.offset_days !== null && item.offset_days !== undefined
@@ -245,6 +252,15 @@ async function readLearningPlanQuota(
     limit: parsed.data.quota_limit,
     resetDate: parsed.data.reset_date,
   };
+}
+
+async function refundLearningPlanQuota(
+  supabase: Awaited<ReturnType<typeof createClient>>
+): Promise<Quota | null> {
+  const { error } = await supabase.rpc("refund_learning_plan_quota");
+  if (error) return null;
+  const quota = await readLearningPlanQuota(supabase);
+  return quota === "unavailable" || quota === "setup_required" ? null : quota;
 }
 
 /**
@@ -469,21 +485,30 @@ export async function generateLearningPlan(
     };
   }
 
+  // Fail before spending quota when the provider is not configured at all.
+  if (!process.env.NVIDIA_API_KEY?.trim() || !process.env.NVIDIA_MODEL?.trim()) {
+    return {
+      error: "AI planning is temporarily unavailable. Please try again later.",
+      code: "GENERATION_NOT_CONFIGURED",
+    };
+  }
+
   // The RPC owns the row lock and UTC-day boundary. Never implement this
   // check as a read followed by a client-side insert/update.
-  const quota = await consumeLearningPlanQuota(supabase);
-  if (quota === "setup_required") {
+  const consumed = await consumeLearningPlanQuota(supabase);
+  if (consumed === "setup_required") {
     return {
       error: "AI planning is temporarily unavailable. Please try again later.",
       code: "QUOTA_SETUP_REQUIRED",
     };
   }
-  if (quota === "unavailable") {
+  if (consumed === "unavailable") {
     return {
       error: "We couldn't check your daily AI plan limit. Please try again.",
       code: "QUOTA_UNAVAILABLE",
     };
   }
+  const quota = consumed;
   if (!quota.allowed) {
     return {
       remaining: quota.remaining,
@@ -493,16 +518,29 @@ export async function generateLearningPlan(
     };
   }
 
+  // Any failure after the quota was consumed gives the plan back, so an
+  // outage or timeout never costs the user one of their five daily plans.
+  const fail = async (
+    code: LearningPlanErrorCode,
+    error: string
+  ): Promise<GenerateLearningPlanResult> => {
+    const refreshed = await refundLearningPlanQuota(supabase);
+    return {
+      remaining: refreshed?.remaining ?? Math.min(DAILY_LEARNING_PLAN_LIMIT, quota.remaining + 1),
+      resetDate: refreshed?.resetDate ?? quota.resetDate,
+      error,
+      code,
+    };
+  };
+
   try {
     const deadline = Date.now() + PLAN_GENERATION_BUDGET_MS;
     const outline = await generateOutline(parsedInput.data, deadline);
     if (!outline) {
-      return {
-        remaining: quota.remaining,
-        resetDate: quota.resetDate,
-        error: "We couldn't verify the generated learning plan. Please try again.",
-        code: "INVALID_PLAN",
-      };
+      return fail(
+        "INVALID_PLAN",
+        "We couldn't verify the generated learning plan. Please try again."
+      );
     }
 
     const merged = await enrichOutline(outline, parsedInput.data, deadline);
@@ -515,12 +553,10 @@ export async function generateLearningPlan(
       console.warn("NVIDIA NIM learning plan failed the final validation", {
         issues: validated.error.issues.slice(0, 5).map((issue) => issue.path.join(".")),
       });
-      return {
-        remaining: quota.remaining,
-        resetDate: quota.resetDate,
-        error: "We couldn't verify the generated learning plan. Please try again.",
-        code: "INVALID_PLAN",
-      };
+      return fail(
+        "INVALID_PLAN",
+        "We couldn't verify the generated learning plan. Please try again."
+      );
     }
 
     return {
@@ -531,37 +567,186 @@ export async function generateLearningPlan(
   } catch (error) {
     if (error instanceof NvidiaRequestError) {
       if (error.code === "configuration") {
-        return {
-          remaining: quota.remaining,
-          resetDate: quota.resetDate,
-          error: "AI planning is temporarily unavailable. Please try again later.",
-          code: "GENERATION_NOT_CONFIGURED",
-        };
+        return fail(
+          "GENERATION_NOT_CONFIGURED",
+          "AI planning is temporarily unavailable. Please try again later."
+        );
       }
       if (error.code === "timeout") {
-        return {
-          remaining: quota.remaining,
-          resetDate: quota.resetDate,
-          error: "AI planning took too long to respond. Please try again.",
-          code: "GENERATION_TIMEOUT",
-        };
+        return fail(
+          "GENERATION_TIMEOUT",
+          "AI planning took too long to respond. Please try again."
+        );
       }
       if (error.code === "incomplete") {
-        return {
-          remaining: quota.remaining,
-          resetDate: quota.resetDate,
-          error: "The AI planner couldn't finish the plan. Please try again.",
-          code: "GENERATION_INCOMPLETE",
-        };
+        return fail(
+          "GENERATION_INCOMPLETE",
+          "The AI planner couldn't finish the plan. Please try again."
+        );
       }
     }
 
+    return fail(
+      "GENERATION_UNAVAILABLE",
+      "AI planning is temporarily unavailable. Please try again in a moment."
+    );
+  }
+}
+
+/**
+ * Formats a pasted plan into the track contract.
+ *
+ * One reasoned call (plus a compact retry) — the pasted material already
+ * holds the course, so there is no enrichment stage. The same quota flow as
+ * the AI planner applies: the slot is consumed before the provider call and
+ * refunded on any failure.
+ */
+export async function convertPastedTrack(
+  input: ConvertPlanInput
+): Promise<GenerateLearningPlanResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "Your session has expired. Please sign in again.", code: "UNAUTHENTICATED" };
+  }
+
+  const parsedInput = convertPlanInputSchema.safeParse(input);
+  if (!parsedInput.success) {
+    return {
+      error: "Paste your plan and check the dates, then try again.",
+      code: "INVALID_INPUT",
+    };
+  }
+
+  if (!process.env.NVIDIA_API_KEY?.trim() || !process.env.NVIDIA_MODEL?.trim()) {
+    return {
+      error: "AI planning is temporarily unavailable. Please try again later.",
+      code: "GENERATION_NOT_CONFIGURED",
+    };
+  }
+
+  const consumed = await consumeLearningPlanQuota(supabase);
+  if (consumed === "setup_required") {
+    return {
+      error: "AI planning is temporarily unavailable. Please try again later.",
+      code: "QUOTA_SETUP_REQUIRED",
+    };
+  }
+  if (consumed === "unavailable") {
+    return {
+      error: "We couldn't check your daily AI plan limit. Please try again.",
+      code: "QUOTA_UNAVAILABLE",
+    };
+  }
+  const quota = consumed;
+  if (!quota.allowed) {
     return {
       remaining: quota.remaining,
       resetDate: quota.resetDate,
-      error: "AI planning is temporarily unavailable. Please try again in a moment.",
-      code: "GENERATION_UNAVAILABLE",
+      error: "Daily generation limit reached. Try again tomorrow.",
+      code: "QUOTA_EXCEEDED",
     };
+  }
+
+  const fail = async (
+    code: LearningPlanErrorCode,
+    error: string
+  ): Promise<GenerateLearningPlanResult> => {
+    const refreshed = await refundLearningPlanQuota(supabase);
+    return {
+      remaining: refreshed?.remaining ?? Math.min(DAILY_LEARNING_PLAN_LIMIT, quota.remaining + 1),
+      resetDate: refreshed?.resetDate ?? quota.resetDate,
+      error,
+      code,
+    };
+  };
+
+  try {
+    const deadline = Date.now() + PLAN_GENERATION_BUDGET_MS;
+    let outline: ParsedTrack | null = null;
+    for (const compact of [false, true]) {
+      try {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) throw new NvidiaRequestError("timeout");
+        const { system, user: prompt } = buildConvertMessages(parsedInput.data, { compact });
+        const raw = await generateNvidiaText(prompt, {
+          system,
+          thinking: compact ? false : undefined,
+          effort: compact ? undefined : "medium",
+          timeoutMs: Math.min(
+            compact ? COMPACT_OUTLINE_TIMEOUT_MS : OUTLINE_TIMEOUT_MS,
+            remaining
+          ),
+        });
+        const parsed = parseConvertedTrack(raw, parsedInput.data);
+        if (parsed.ok) {
+          outline = parsed.outline;
+          break;
+        }
+        console.warn("NVIDIA NIM pasted plan did not match the contract", {
+          attempt: compact ? 2 : 1,
+          reason: parsed.error,
+          responseLength: raw.length,
+        });
+      } catch (error) {
+        if (
+          error instanceof NvidiaRequestError &&
+          !compact &&
+          (error.code === "incomplete" || error.code === "timeout")
+        ) {
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    if (!outline) {
+      return fail(
+        "INVALID_PLAN",
+        "We couldn't verify the formatted learning plan. Please try again."
+      );
+    }
+
+    const validated = trackSchema.safeParse(outline);
+    if (!validated.success) {
+      return fail(
+        "INVALID_PLAN",
+        "We couldn't verify the formatted learning plan. Please try again."
+      );
+    }
+
+    return {
+      track: validated.data,
+      remaining: quota.remaining,
+      resetDate: quota.resetDate,
+    };
+  } catch (error) {
+    if (error instanceof NvidiaRequestError) {
+      if (error.code === "configuration") {
+        return fail(
+          "GENERATION_NOT_CONFIGURED",
+          "AI planning is temporarily unavailable. Please try again later."
+        );
+      }
+      if (error.code === "timeout") {
+        return fail(
+          "GENERATION_TIMEOUT",
+          "AI planning took too long to respond. Please try again."
+        );
+      }
+      if (error.code === "incomplete") {
+        return fail(
+          "GENERATION_INCOMPLETE",
+          "The AI planner couldn't finish the plan. Please try again."
+        );
+      }
+    }
+    return fail(
+      "GENERATION_UNAVAILABLE",
+      "AI planning is temporarily unavailable. Please try again in a moment."
+    );
   }
 }
 
@@ -723,8 +908,7 @@ export async function rescheduleTrackItems(
   revalidatePath("/");
   revalidatePath("/tracks");
   revalidatePath(`/tracks/${trackId}`);
-  return { moved, delta };
-}
+  return { moved, delta };}
 
 /* ── Editing the plan ─────────────────────────────────────────────────────
  *
@@ -742,12 +926,30 @@ const editableDateSchema = z
   .nullable()
   .optional();
 
+/** Picks a specific, user-facing message from a Zod failure instead of a
+ *  generic "give it a title" for every rejected field. */
+function firstFieldMessage(error: z.ZodError, fallback: string): string {
+  for (const issue of error.issues) {
+    const field = issue.path.join(".");
+    if (field === "title") return "Give the step a title.";
+    if (field === "resource_url") return "Enter a valid http(s) resource link.";
+    if (field === "target_date") return "Pick a valid date.";
+    if (field === "description") return "Keep the description under 5,000 characters.";
+    if (field === "estimated_minutes") return "Estimate must be between 5 and 480 minutes.";
+    if (field === "phaseId") return "Choose a valid phase.";
+  }
+  const first = error.issues[0];
+  if (first?.message && first.message !== "Nothing to update") return first.message;
+  return fallback;
+}
+
 const itemFieldsSchema = z
   .object({
     title: z.string().trim().min(1).max(500),
     description: z.string().max(5000).optional().nullable(),
     resource_url: resourceUrlSchema,
     target_date: editableDateSchema,
+    estimated_minutes: z.number().int().min(5).max(480).nullable().optional(),
   })
   .strict();
 
@@ -775,25 +977,33 @@ async function syncTrackStatus(
   supabase: Supabase,
   trackId: string,
   userId: string
-) {
+): Promise<string | null> {
   const { data: items, error } = await supabase
     .from("track_items")
     .select("status")
     .eq("track_id", trackId)
     .eq("user_id", userId);
-  if (error || !items) return;
+  if (error || !items) {
+    console.error("[tracks] syncTrackStatus read failed", { code: error?.code ?? "unknown" });
+    return "Unable to sync the track status.";
+  }
 
   const status =
     items.length > 0 && items.every((item) => item.status === "Done")
       ? "Completed"
       : "In progress";
 
-  await supabase
+  const { error: updateError } = await supabase
     .from("learning_tracks")
     .update({ status, updated_at: new Date().toISOString() })
     .eq("id", trackId)
     .eq("user_id", userId)
     .neq("status", "On hold");
+  if (updateError) {
+    console.error("[tracks] syncTrackStatus update failed", { code: updateError.code });
+    return "Unable to sync the track status.";
+  }
+  return null;
 }
 
 /** Rewrites a phase's step positions to 0, 1, 2, … so the stored order is
@@ -802,16 +1012,18 @@ async function reindexPhase(
   supabase: Supabase,
   phaseId: string,
   userId: string
-) {
-  const { data: items } = await supabase
+): Promise<string | null> {
+  const { data: items, error } = await supabase
     .from("track_items")
     .select("id")
     .eq("phase_id", phaseId)
     .eq("user_id", userId)
-    .order("position");
-  if (!items || items.length === 0) return;
+    .order("position")
+    .order("id");
+  if (error) return "Unable to reindex the phase.";
+  if (!items || items.length === 0) return null;
 
-  await Promise.all(
+  const updates = await Promise.all(
     items.map((item, index) =>
       supabase
         .from("track_items")
@@ -820,19 +1032,28 @@ async function reindexPhase(
         .eq("user_id", userId)
     )
   );
+  return updates.some((result) => result.error) ? "Unable to reindex the phase." : null;
 }
 
-/** The position a step added to a phase should take: one past the last. */
+/** The position a step added to a phase should take: one past the last.
+ *  Computed in the database (atomic `max + 1`) to avoid a read-then-insert
+ *  race between concurrent creates. */
 async function nextPosition(
   supabase: Supabase,
   phaseId: string,
   userId: string
-): Promise<number> {
-  const { data: siblings } = await supabase
+): Promise<number | null> {
+  const { data, error } = await supabase.rpc("next_track_item_position", {
+    p_phase_id: phaseId,
+  });
+  if (!error && typeof data === "number") return data;
+  // Fallback for databases that have not run the migration yet.
+  const { data: siblings, error: readError } = await supabase
     .from("track_items")
     .select("position")
     .eq("phase_id", phaseId)
     .eq("user_id", userId);
+  if (readError) return null;
   return (siblings ?? []).reduce(
     (max, row) => Math.max(max, row.position ?? 0),
     -1
@@ -848,6 +1069,7 @@ export async function createTrackItem(
     description?: string | null;
     resource_url?: string | null;
     target_date?: string | null;
+    estimated_minutes?: number | null;
   }
 ): Promise<ActionResult & { itemId?: string }> {
   const supabase = await createClient();
@@ -864,7 +1086,9 @@ export async function createTrackItem(
   }
 
   const parsed = itemFieldsSchema.safeParse(input);
-  if (!parsed.success) return { error: "Give the step a title." };
+  if (!parsed.success) {
+    return { error: firstFieldMessage(parsed.error, "Check the step fields.") };
+  }
 
   // The phase has to belong to the caller's track, or to no track at all —
   // never to somebody else's.
@@ -881,6 +1105,9 @@ export async function createTrackItem(
   if (!phase) return { error: "That phase doesn't exist." };
 
   const position = await nextPosition(supabase, phaseId, user.id);
+  if (position === null) {
+    return { error: "Unable to add this step." };
+  }
 
   const { data: inserted, error: insertError } = await supabase
     .from("track_items")
@@ -893,6 +1120,7 @@ export async function createTrackItem(
       description: parsed.data.description || null,
       resource_url: parsed.data.resource_url ?? null,
       target_date: parsed.data.target_date ?? null,
+      estimated_minutes: parsed.data.estimated_minutes ?? null,
       status: "To do",
     })
     .select("id")
@@ -901,7 +1129,8 @@ export async function createTrackItem(
     return { error: safeActionError(insertError, "Unable to add this step.") };
   }
 
-  await syncTrackStatus(supabase, trackId, user.id);
+  const syncError = await syncTrackStatus(supabase, trackId, user.id);
+  if (syncError) console.warn("[tracks] createTrackItem status sync failed");
   revalidatePath("/");
   revalidatePath("/tracks");
   revalidatePath(`/tracks/${trackId}`);
@@ -916,6 +1145,7 @@ export async function updateTrackItem(
     description?: string | null;
     resource_url?: string | null;
     target_date?: string | null;
+    estimated_minutes?: number | null;
   }
 ): Promise<ActionResult> {
   const supabase = await createClient();
@@ -928,7 +1158,9 @@ export async function updateTrackItem(
   }
 
   const parsed = itemPatchSchema.safeParse(patch);
-  if (!parsed.success) return { error: "Nothing to update." };
+  if (!parsed.success) {
+    return { error: firstFieldMessage(parsed.error, "Nothing to update.") };
+  }
 
   const { data: existing, error: readError } = await supabase
     .from("track_items")
@@ -956,6 +1188,9 @@ export async function updateTrackItem(
   if (parsed.data.target_date !== undefined) {
     update.target_date = parsed.data.target_date ?? null;
   }
+  if (parsed.data.estimated_minutes !== undefined) {
+    update.estimated_minutes = parsed.data.estimated_minutes ?? null;
+  }
 
   const { data, error } = await supabase
     .from("track_items")
@@ -969,7 +1204,8 @@ export async function updateTrackItem(
   }
   if (!data) return { error: "That step doesn't exist." };
 
-  await syncTrackStatus(supabase, existing.track_id, user.id);
+  const syncError = await syncTrackStatus(supabase, existing.track_id, user.id);
+  if (syncError) console.warn("[tracks] updateTrackItem status sync failed");
   revalidatePath("/");
   revalidatePath("/tracks");
   revalidatePath(`/tracks/${existing.track_id}`);
@@ -1010,8 +1246,11 @@ export async function deleteTrackItem(id: string): Promise<ActionResult> {
   }
   if (!data) return { error: "That step doesn't exist." };
 
-  await reindexPhase(supabase, existing.phase_id, user.id);
-  await syncTrackStatus(supabase, existing.track_id, user.id);
+  const reindexError = await reindexPhase(supabase, existing.phase_id, user.id);
+  const syncError = await syncTrackStatus(supabase, existing.track_id, user.id);
+  if (reindexError || syncError) {
+    console.warn("[tracks] deleteTrackItem follow-up failed", { reindexError, syncError });
+  }
   revalidatePath("/");
   revalidatePath("/tracks");
   revalidatePath(`/tracks/${existing.track_id}`);
@@ -1055,6 +1294,7 @@ export async function moveTrackItem(
   if (!result || typeof result.track_id !== "string") return { error: "That step doesn't exist." };
   if (result.moved !== true) return {};
 
+  revalidatePath("/");
   revalidatePath("/tracks");
   revalidatePath(`/tracks/${result.track_id}`);
   return {};
@@ -1094,6 +1334,7 @@ export async function moveTrackItemToPhase(
   if (!result || typeof result.track_id !== "string") return { error: "That step or phase doesn't exist." };
   if (result.moved !== true) return {};
 
+  revalidatePath("/");
   revalidatePath("/tracks");
   revalidatePath(`/tracks/${result.track_id}`);
   return {};
@@ -1114,7 +1355,13 @@ export async function createTrackPhase(
   }
 
   const parsed = phaseFieldsSchema.safeParse(input);
-  if (!parsed.success) return { error: "Give the phase a title." };
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues.some((issue) => issue.path[0] === "title")
+        ? "Give the phase a title."
+        : "Keep the description under 5,000 characters.",
+    };
+  }
 
   const { data: track, error: trackError } = await supabase
     .from("learning_tracks")
@@ -1150,6 +1397,7 @@ export async function createTrackPhase(
     return { error: safeActionError(insertError, "Unable to add this phase.") };
   }
 
+  revalidatePath("/");
   revalidatePath("/tracks");
   revalidatePath(`/tracks/${trackId}`);
   return { phaseId: inserted.id };
@@ -1170,7 +1418,15 @@ export async function updateTrackPhase(
   }
 
   const parsed = phasePatchSchema.safeParse(patch);
-  if (!parsed.success) return { error: "Nothing to update." };
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues.some((issue) => issue.path[0] === "title")
+        ? "Give the phase a title."
+        : parsed.error.issues.some((issue) => issue.path[0] === "description")
+          ? "Keep the description under 5,000 characters."
+          : "Nothing to update.",
+    };
+  }
 
   const { data: existing, error: readError } = await supabase
     .from("track_phases")
@@ -1203,6 +1459,7 @@ export async function updateTrackPhase(
   }
   if (!data) return { error: "That phase doesn't exist." };
 
+  revalidatePath("/");
   revalidatePath("/tracks");
   revalidatePath(`/tracks/${existing.track_id}`);
   return {};
@@ -1243,7 +1500,8 @@ export async function deleteTrackPhase(id: string): Promise<ActionResult> {
   }
   if (!data) return { error: "That phase doesn't exist." };
 
-  await syncTrackStatus(supabase, existing.track_id, user.id);
+  const syncError = await syncTrackStatus(supabase, existing.track_id, user.id);
+  if (syncError) console.warn("[tracks] deleteTrackPhase status sync failed");
   revalidatePath("/");
   revalidatePath("/tracks");
   revalidatePath(`/tracks/${existing.track_id}`);

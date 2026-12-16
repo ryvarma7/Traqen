@@ -2,9 +2,13 @@ import { notFound, redirect } from "next/navigation";
 import { PageTransition } from "@/components/shell/page-transition";
 import { TrackDetailView } from "@/components/tracks/track-detail-view";
 import { createClient } from "@/lib/supabase/server";
-import { requireAuthData, requireQueryData } from "@/lib/supabase/query";
+import { readOptionalQueryData, requireAuthData, requireQueryData } from "@/lib/supabase/query";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 240;
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export default async function TrackDetailPage({
   params,
@@ -12,6 +16,7 @@ export default async function TrackDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (!UUID_PATTERN.test(id)) notFound();
   const supabase = await createClient();
 
   // RLS guarantees these rows belong to the signed-in user.
@@ -29,17 +34,17 @@ export default async function TrackDetailPage({
       .order("position"),
     supabase
       .from("track_items")
-      .select("id, track_id, phase_id, position, title, description, resource_url, target_date, status")
+      .select("id, track_id, phase_id, position, title, description, resource_url, target_date, estimated_minutes, status")
       .eq("track_id", id)
       .order("position"),
   ]);
 
   const auth = requireAuthData(userRes, "track detail auth");
   if (!auth.user) redirect("/login");
-  const track = requireQueryData(trackRes, "track detail");
+  const track = readOptionalQueryData(trackRes, "track detail");
+  if (!track) notFound();
   const phases = requireQueryData(phasesRes, "track detail phases");
   const items = requireQueryData(itemsRes, "track detail items");
-  if (!track) notFound();
 
   return (
     <>

@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { GraduationCap, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { ImportTrackModal } from "@/components/tracks/import-track-modal";
+import { ConfirmDialog } from "@/components/tracks/confirm-dialog";
 import { FabPlus } from "@/components/shared/fab-plus";
 import { useMotionPreferences } from "@/components/shared/motion-provider";
 import { TrackCard, type TrackCardData } from "@/components/tracks/track-card";
@@ -48,13 +49,26 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
   const [resumeReady, setResumeReady] = React.useState(false);
   const [filter, setFilter] = React.useState<FilterKey>("active");
   const [sort, setSort] = React.useState<SortKey>("next");
+  const [pendingDelete, setPendingDelete] = React.useState<TrackCardData | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
 
   // The mobile tab bar's "+" and the hub's quick-action pill both land here.
   useCreateShortcut(() => setImportOpen(true));
   usePendingCreate(() => setImportOpen(true));
   usePendingTrackPlanResume(() => {
-    if (backgroundJob?.status !== "ready" || !backgroundJob.background) return;
-    setResumeReady(true);
+    if (backgroundJob?.status === "ready" && backgroundJob.background) {
+      setResumeReady(true);
+      setImportOpen(true);
+      return;
+    }
+    if (backgroundJob?.status === "generating") {
+      toast.message("Your learning plan is still building", {
+        description: "We’ll let you know here when it’s ready.",
+      });
+      return;
+    }
+    // No ready background job (e.g. after a reload or it was dismissed):
+    // open the planner instead of silently doing nothing.
     setImportOpen(true);
   });
 
@@ -64,20 +78,21 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
   };
 
   const remove = async (track: TrackCardData) => {
-    if (
-      !window.confirm(
-        `Delete "${track.title}" and all its steps? This can't be undone.`
-      )
-    ) {
-      return;
+    setDeleting(true);
+    let result: { error?: string };
+    try {
+      result = await deleteTrack(track.id);
+    } catch {
+      result = { error: "We couldn't delete this track. Please try again." };
     }
-    const result = await deleteTrack(track.id);
+    setDeleting(false);
     if (result.error) {
       haptics.error();
       toast.error(result.error);
     } else {
       haptics.delete();
       toast.success("Track deleted");
+      setPendingDelete(null);
     }
   };
 
@@ -209,7 +224,7 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
               key={track.id}
               track={track}
               index={index}
-              onDelete={(card) => void remove(card)}
+              onDelete={(card) => setPendingDelete(card)}
             />
           ))}
         </motion.div>
@@ -219,6 +234,20 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
       <FabPlus label="Create learning plan" onClick={() => setImportOpen(true)} />
 
       <ImportTrackModal open={importOpen} onClose={closeImport} resumeReady={resumeReady} />
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={() => pendingDelete && void remove(pendingDelete)}
+        busy={deleting}
+        title="Delete this track?"
+        confirmLabel="Delete track"
+        body={
+          <p>
+            This permanently removes “{pendingDelete?.title}” and all of its
+            phases and steps. This can&apos;t be undone.
+          </p>
+        }
+      />
     </div>
   );
 }

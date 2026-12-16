@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ChevronRight, Eye, EyeOff, LoaderCircle, StickyNote } from "lucide-react";
+import { ChevronRight, Eye, EyeOff, StickyNote } from "lucide-react";
+import { Spinner } from "@/components/shared/spinner";
 import { toast } from "sonner";
 import { ColorDot } from "@/components/notes/color-dot";
 import { SegmentedTabs } from "@/components/hub/segmented-tabs";
@@ -134,7 +135,7 @@ export function NotesCarousel({ notes }: { notes: NotePreview[] }) {
                     <ColorDot color={note.color} />
                   </span>
                   <span className="flex shrink-0 items-center gap-1">
-                    <span className="text-2xs text-muted-foreground/60">
+                    <span suppressHydrationWarning className="text-2xs text-muted-foreground/60">
                       {relativeTime(note.updated_at)}
                     </span>
                     {note.content && (
@@ -160,7 +161,7 @@ export function NotesCarousel({ notes }: { notes: NotePreview[] }) {
                         className="relative z-10 -mr-1 rounded-field p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:cursor-wait disabled:opacity-70"
                       >
                         {privacyPending[note.id] ? (
-                          <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                          <Spinner />
                         ) : isHidden(note) ? (
                           <EyeOff className="h-3.5 w-3.5" />
                         ) : (

@@ -67,7 +67,11 @@ export default function RootLayout({
           <ServiceWorkerRegister />
           <Toaster position="top-right" toastOptions={{
             classNames: {
-              toast: "!rounded-field !border-border !bg-surface !text-foreground !text-sm !shadow-lift",
+              toast: "!rounded-card !border !border-border !bg-card-hover !text-foreground !text-sm !shadow-modal !p-3.5 !gap-3",
+              title: "!text-sm !font-semibold !text-foreground",
+              description: "!mt-0.5 !text-xs !leading-relaxed !text-muted-foreground",
+              actionButton: "!my-auto !ml-2 !inline-flex !min-h-10 !items-center !justify-center !rounded-field !bg-white !px-3.5 !text-xs !font-semibold !text-black !shadow-none transition-opacity hover:!opacity-85",
+              icon: "!mt-0 !shrink-0",
             },
           }} />
         </MotionProvider>

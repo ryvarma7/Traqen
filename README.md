@@ -66,7 +66,7 @@ with the server-only `NVIDIA_API_KEY` and the model id in `NVIDIA_MODEL`
   per-step prose is written in small, parallel calls instead of one enormous
   call that would run out of time.
 - **How big a plan gets is the model's decision inside a safe envelope.** A
-  course can use up to 12 phases, 16 steps per phase, and 96 steps total. The
+  course can use up to 20 phases, 24 steps per phase, and 160 steps total. The
   window and the work the topic actually covers still decide the shape inside
   those limits. The cap protects provider cost and keeps the two-stage action
   below its platform timeout.

@@ -61,7 +61,7 @@ const { buildEnrichMessages, mergeEnrichment, parseEnrichment } = loadTs("lib/tr
 // The same budgets the action uses.
 const OUTLINE_TIMEOUT_MS = 160_000;
 const COMPACT_OUTLINE_TIMEOUT_MS = 30_000;
-const ENRICH_TIMEOUT_MS = 30_000;
+const ENRICH_TIMEOUT_MS = 45_000;
 const ENRICH_STAGGER_MS = 200;
 
 const input = learningPlanInputSchema.parse({

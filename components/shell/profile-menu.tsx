@@ -41,19 +41,22 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
       if (e.key === "Escape") setOpen(false);
     };
     // Dismiss on any outside click (pointerdown beats click, so the avatar
-    // toggle doesn't re-open what the outside handler just closed).
+    // toggle doesn't re-open what the outside handler just closed). The
+    // mobile sheet is portalled to <body>, outside rootRef, so it relies on
+    // ModalShell's backdrop/Escape instead — an outside-pointerdown check
+    // here would close the sheet on pointerdown before its buttons fire.
     const onPointerDown = (e: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointerDown);
+    if (!isMobile) document.addEventListener("pointerdown", onPointerDown);
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [open]);
+  }, [open, isMobile]);
 
   const close = React.useCallback(() => setOpen(false), []);
 

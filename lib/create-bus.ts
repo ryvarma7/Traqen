@@ -40,6 +40,41 @@ export function useCreateShortcut(handler: () => void) {
 }
 
 /**
+ * Runs `handler` once when a query parameter is present, then strips that
+ * single key from the URL. A "fired" ref keyed by the param value ensures the
+ * handler runs once even if the router update lags behind or the component
+ * mounts while the param is still present.
+ */
+function usePendingParam(
+  key: string,
+  handler: () => void
+): void {
+  const ref = React.useRef(handler);
+  ref.current = handler;
+
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const value = searchParams.get(key);
+  const firedFor = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    if (value !== "1") {
+      firedFor.current = null;
+      return;
+    }
+    if (firedFor.current === "1") return;
+    firedFor.current = "1";
+    ref.current();
+    // Drop only this key, preserving anything else in the query, so a refresh
+    // doesn't replay it and Back doesn't reopen a dismissed sheet.
+    const rest = new URLSearchParams(searchParams.toString());
+    rest.delete(key);
+    const query = rest.toString();
+    router.replace(query ? `?${query}` : "?", { scroll: false });
+  }, [key, router, searchParams, value]);
+}
+
+/**
  * Same as `useCreateShortcut`, but for create sheets on *another* route.
  *
  * The hub's quick-action pills link to e.g. `/tasks?create=1` rather than
@@ -48,23 +83,7 @@ export function useCreateShortcut(handler: () => void) {
  * back button doesn't replay it.
  */
 export function usePendingCreate(handler: () => void) {
-  const ref = React.useRef(handler);
-  ref.current = handler;
-
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const pending = searchParams.get("create") === "1";
-
-  React.useEffect(() => {
-    if (!pending) return;
-    ref.current();
-    // Drop only the `create` key, preserving anything else in the query, so a
-    // refresh doesn't reopen a blank form and Back doesn't replay it.
-    const rest = new URLSearchParams(searchParams.toString());
-    rest.delete("create");
-    const query = rest.toString();
-    router.replace(query ? `?${query}` : "?", { scroll: false });
-  }, [pending, router, searchParams]);
+  usePendingParam("create", handler);
 }
 
 /**
@@ -73,20 +92,5 @@ export function usePendingCreate(handler: () => void) {
  * across a client navigation, even if the page component remounts.
  */
 export function usePendingTrackPlanResume(handler: () => void) {
-  const ref = React.useRef(handler);
-  ref.current = handler;
-
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const pending = searchParams.get("resume") === "1";
-
-  React.useEffect(() => {
-    if (!pending) return;
-    ref.current();
-
-    const rest = new URLSearchParams(searchParams.toString());
-    rest.delete("resume");
-    const query = rest.toString();
-    router.replace(query ? `?${query}` : "?", { scroll: false });
-  }, [pending, router, searchParams]);
+  usePendingParam("resume", handler);
 }

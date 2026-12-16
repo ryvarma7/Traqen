@@ -40,11 +40,18 @@ export function CalendarTimeline({
   eventsByDate: Record<string, CalendarEvent[]>;
 }) {
   const [tab, setTab] = React.useState<Tab>("today");
-  const today = React.useMemo(() => new Date(), []);
-  const todayKey = dateKey(today);
+  // `tab === "today"` depends on the browser's local date, which can differ
+  // from the server's on the SSR pass. Resolve the date after mount so SSR
+  // and hydration render the same thing.
+  const [today, setToday] = React.useState<Date | null>(null);
+  React.useEffect(() => {
+    setToday(new Date());
+  }, []);
+  const todayKey = today ? dateKey(today) : null;
   // Picking a day in the month grid moves the day view to that date, so the
   // card never leaves the user on a grid they can't act on.
-  const [focusKey, setFocusKey] = React.useState(todayKey);
+  const [focusKey, setFocusKey] = React.useState<string | null>(null);
+  const activeKey = focusKey ?? todayKey;
 
   return (
     <section className="panel mb-4 px-4 pt-4 md:px-5" aria-label="Calendar">
@@ -65,16 +72,16 @@ export function CalendarTimeline({
         </div>
       </header>
 
-      {tab === "today" && (
+      {tab === "today" && activeKey && (
         <DayTimeline
-          key={focusKey}
-          dateKeyValue={focusKey}
-          isToday={focusKey === todayKey}
-          events={eventsByDate[focusKey] ?? []}
+          key={activeKey}
+          dateKeyValue={activeKey}
+          isToday={activeKey === todayKey}
+          events={eventsByDate[activeKey] ?? []}
         />
       )}
-      {tab === "week" && <WeekStrip start={today} eventsByDate={eventsByDate} />}
-      {tab === "month" && (
+      {tab === "week" && today && <WeekStrip start={today} eventsByDate={eventsByDate} />}
+      {tab === "month" && today && (
         <MonthGrid
           cursor={today}
           eventsByDate={eventsByDate}
@@ -128,7 +135,7 @@ function DayTimeline({
               className="relative h-11 border-b border-white/[0.06] last:border-b-0"
             >
               <span className="absolute -left-9 top-1.5 w-7 text-right font-mono text-2xs tabular-nums text-muted-foreground/60 md:-left-14 md:w-11">
-                {hour > 12 ? `${hour - 12}pm` : `${hour}am`}
+                {hour > 12 ? `${hour - 12}pm` : hour === 12 ? "12pm" : `${hour}am`}
               </span>
             </div>
           ))}

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAuthData, requireQueryData } from "@/lib/supabase/query";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 240;
 
 export default async function NotesPage() {
   const supabase = await createClient();

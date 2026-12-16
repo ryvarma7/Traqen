@@ -304,3 +304,44 @@ export function applyReschedule(
   }
   return next;
 }
+
+/** Open steps scheduled for `today`, in plan order. */
+export function todayItems<
+  I extends Pick<TrackItem, "id" | "phase_id" | "position" | "status" | "target_date">
+>(items: I[], today: string = todayISO()): I[] {
+  return items
+    .filter((i) => isOpen(i) && i.target_date === today)
+    .sort((a, b) => a.position - b.position);
+}
+
+/** Open steps whose date is in the past, oldest first. */
+export function overdueItems<
+  I extends Pick<TrackItem, "id" | "phase_id" | "position" | "status" | "target_date">
+>(items: I[], today: string = todayISO()): I[] {
+  return items
+    .filter((i) => isOpen(i) && i.target_date && i.target_date < today)
+    .sort((a, b) => (a.target_date! < b.target_date! ? -1 : a.target_date! > b.target_date! ? 1 : a.position - b.position));
+}
+
+/** Sum of estimated_minutes over the given steps; null when none has an estimate. */
+export function estimateMinutes(
+  items: Array<Pick<TrackItem, "estimated_minutes">>
+): number | null {
+  let total = 0;
+  let known = false;
+  for (const item of items) {
+    if (typeof item.estimated_minutes === "number" && item.estimated_minutes > 0) {
+      total += item.estimated_minutes;
+      known = true;
+    }
+  }
+  return known ? total : null;
+}
+
+/** Compact human duration: 45m, 1h 30m, 2h. */
+export function formatMinutes(minutes: number): string {
+  if (minutes < 60) return `${minutes}m`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}

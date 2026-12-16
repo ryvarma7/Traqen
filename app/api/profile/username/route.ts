@@ -5,7 +5,10 @@ import { readProfile } from "@/lib/supabase/profile";
 
 export async function PATCH(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
+  // This state-changing endpoint requires a same-origin Origin header; a
+  // missing Origin (e.g. a crafted cross-site request in some clients) is
+  // rejected rather than treated as trusted.
+  if (!origin || origin !== new URL(request.url).origin) {
     return NextResponse.json(
       { error: "We couldn't process that request. Please try again." },
       { status: 403 }

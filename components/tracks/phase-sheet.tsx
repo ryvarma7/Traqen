@@ -6,7 +6,8 @@ import { Check, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { FormSheet } from "@/components/shared/form-sheet";
-import { LoadingBar } from "@/components/shared/loading-bar";
+import { ConfirmDialog } from "@/components/tracks/confirm-dialog";
+import { Spinner } from "@/components/shared/spinner";
 import { fieldLabelClass, inputClass } from "@/components/tracks/fields";
 import { createTrackPhase, deleteTrackPhase, updateTrackPhase } from "@/lib/actions/tracks";
 import { haptics } from "@/lib/haptics";
@@ -41,12 +42,14 @@ export function PhaseSheet({
   const [description, setDescription] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = React.useState(false);
 
   React.useEffect(() => {
     if (!open) return;
     setTitle(phase?.title ?? "");
     setDescription(phase?.description ?? "");
     setError(null);
+    setConfirmingRemove(false);
   }, [open, phase]);
 
   const close = () => {
@@ -72,9 +75,14 @@ export function PhaseSheet({
       title: title.trim(),
       description: description.trim() || null,
     };
-    const result = editing
-      ? await updateTrackPhase(phase.id, payload)
-      : await createTrackPhase(trackId, payload);
+    let result: { error?: string };
+    try {
+      result = editing
+        ? await updateTrackPhase(phase.id, payload)
+        : await createTrackPhase(trackId, payload);
+    } catch {
+      result = { error: "We couldn't save this phase. Please try again." };
+    }
     setBusy(false);
 
     if (result.error) {
@@ -90,14 +98,13 @@ export function PhaseSheet({
 
   const remove = async () => {
     if (busy || !phase) return;
-    const warning =
-      stepCount > 0
-        ? `Remove "${phase.title}" and its ${stepCount} ${stepCount === 1 ? "step" : "steps"}?`
-        : `Remove "${phase.title}"?`;
-    if (!window.confirm(warning)) return;
-
     setBusy(true);
-    const result = await deleteTrackPhase(phase.id);
+    let result: { error?: string };
+    try {
+      result = await deleteTrackPhase(phase.id);
+    } catch {
+      result = { error: "We couldn't remove this phase. Please try again." };
+    }
     setBusy(false);
 
     if (result.error) {
@@ -107,6 +114,7 @@ export function PhaseSheet({
 
     haptics.delete();
     toast.success("Phase removed");
+    setConfirmingRemove(false);
     router.refresh();
     onClose();
   };
@@ -158,7 +166,7 @@ export function PhaseSheet({
         {editing && (
           <button
             type="button"
-            onClick={() => void remove()}
+            onClick={() => setConfirmingRemove(true)}
             disabled={busy}
             className="glass-btn-base glass-btn-ghost flex h-11 w-full items-center justify-center gap-2 rounded-field text-xs text-danger hover:bg-danger-soft/60 disabled:opacity-40"
           >
@@ -174,10 +182,27 @@ export function PhaseSheet({
           disabled={busy}
           className="glass-btn-base glass-btn-primary flex h-11 w-full items-center justify-center gap-2 rounded-field text-sm disabled:opacity-60"
         >
-          {busy ? <LoadingBar className="h-1 w-10" /> : <Check className="h-4 w-4" />}
+          {busy ? <Spinner /> : <Check className="h-4 w-4" />}
           {busy ? "Saving…" : editing ? "Save phase" : "Add phase"}
         </motion.button>
       </div>
+      {editing && (
+        <ConfirmDialog
+          open={confirmingRemove}
+          onClose={() => setConfirmingRemove(false)}
+          onConfirm={() => void remove()}
+          busy={busy}
+          title="Remove phase?"
+          confirmLabel="Remove phase"
+          body={
+            <p>
+              {stepCount > 0
+                ? `Remove “${phase.title}” and its ${stepCount} ${stepCount === 1 ? "step" : "steps"}?`
+                : `Remove “${phase.title}”?`}
+            </p>
+          }
+        />
+      )}
     </FormSheet>
   );
 }

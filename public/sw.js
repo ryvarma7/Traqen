@@ -48,12 +48,19 @@ self.addEventListener("fetch", (event) => {
     /\.(?:css|js|woff2?|png|svg|ico)$/.test(url.pathname);
   if (!isStaticAsset) return;
 
-  // Static assets: cache-first with a network refresh on misses.
+  // Static assets: network-first, cache only successful static responses.
   event.respondWith(
     fetch(request)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        const contentType = response.headers.get("content-type") || "";
+        const cacheable =
+          response.ok &&
+          !contentType.includes("text/html") &&
+          !contentType.includes("text/x-component");
+        if (cacheable) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
         return response;
       })
       .catch(() =>

@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { CountdownPill } from "@/components/shared/countdown-pill";
-import { LoadingBar } from "@/components/shared/loading-bar";
+import { Spinner } from "@/components/shared/spinner";
 import { setTaskStatus } from "@/lib/actions/tasks";
 import { haptics } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -115,14 +115,22 @@ export function TasksPanel({ tasks }: { tasks: HubTask[] }) {
   const toggle = async (task: HubTask) => {
     if (busy.has(task.id)) return;
     const next = task.status === "Done" ? "To do" : "Done";
-    const previous = rows;
+    const previous = task.status;
 
     setRows((prev) =>
       prev.map((t) => (t.id === task.id ? { ...t, status: next } : t))
     );
+    // Start the settle hold before awaiting the server, so a revalidation that
+    // drops the just-completed row cannot remove it before the Undo state shows.
+    if (next === "Done") startSettle(task.id);
     setBusy((prev) => new Set(prev).add(task.id));
 
-    const result = await setTaskStatus(task.id, next);
+    let result: { error?: string };
+    try {
+      result = await setTaskStatus(task.id, next);
+    } catch {
+      result = { error: "We couldn't update this task. Please try again." };
+    }
     setBusy((prev) => {
       const copy = new Set(prev);
       copy.delete(task.id);
@@ -130,7 +138,12 @@ export function TasksPanel({ tasks }: { tasks: HubTask[] }) {
     });
 
     if (result.error) {
-      setRows(previous);
+      // Roll back only this row; a whole-list snapshot would clobber other
+      // rows toggled concurrently.
+      endSettle(task.id);
+      setRows((prev) =>
+        prev.map((t) => (t.id === task.id ? { ...t, status: previous } : t))
+      );
       haptics.error();
       toast.error(result.error);
       return;
@@ -138,7 +151,6 @@ export function TasksPanel({ tasks }: { tasks: HubTask[] }) {
 
     if (next === "Done") {
       haptics.success();
-      startSettle(task.id);
       toast("Task completed", {
         id: toastId(task.id),
         description: task.title,
@@ -154,11 +166,24 @@ export function TasksPanel({ tasks }: { tasks: HubTask[] }) {
   /** Put a just-completed task back. Runs through the same action, so a
    *  failure here is reported rather than silently swallowed. */
   const undo = async (task: HubTask) => {
+    if (busy.has(task.id)) return;
     endSettle(task.id);
     toast.dismiss(toastId(task.id));
+    setBusy((prev) => new Set(prev).add(task.id));
     setRows((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: "To do" } : t)));
-    const result = await setTaskStatus(task.id, "To do");
+    let result: { error?: string };
+    try {
+      result = await setTaskStatus(task.id, "To do");
+    } catch {
+      result = { error: "We couldn't update this task. Please try again." };
+    }
+    setBusy((prev) => {
+      const copy = new Set(prev);
+      copy.delete(task.id);
+      return copy;
+    });
     if (result.error) {
+      setRows((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: "Done" } : t)));
       haptics.error();
       toast.error(result.error);
       return;
@@ -236,7 +261,7 @@ export function TasksPanel({ tasks }: { tasks: HubTask[] }) {
                       aria-hidden
                     >
                       {busy.has(task.id) ? (
-                        <LoadingBar className="h-1 w-3.5" />
+                        <Spinner />
                       ) : (
                         <AnimatePresence>
                           {done && (

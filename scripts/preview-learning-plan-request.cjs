@@ -47,7 +47,7 @@ const { buildOutlineMessages } = loadTs("lib/tracks/outline.ts");
 const { buildEnrichMessages } = loadTs("lib/tracks/enrich.ts");
 const { buildNvidiaRequestBody } = loadTs("lib/nvidia.ts");
 
-const MODEL = process.env.NVIDIA_MODEL || "nvidia/nemotron-3-ultra-550b-a55b";
+const MODEL = process.env.NVIDIA_MODEL || "thinkingmachines/inkling-2-mini";
 const TODAY = process.env.PREVIEW_TODAY || "2026-10-21";
 // The reasoning trace and the effort are on by default; NVIDIA_THINKING=off
 // and NVIDIA_THINKING_EFFORT=medium|low change that.

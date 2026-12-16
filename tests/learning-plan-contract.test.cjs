@@ -580,3 +580,37 @@ test("a merged plan still passes the final track validation", () => {
   const result = parseGeneratedTrack(JSON.stringify(track), input);
   assert.equal(result.ok, true);
 });
+
+/* ── Paste conversion ───────────────────────────────────────────────────── */
+
+const { buildConvertMessages, convertPlanInputSchema, parseConvertedTrack } = loadTs("lib/tracks/convert.ts");
+
+const pasteInput = convertPlanInputSchema.parse({
+  plan: "Phase 1: HTML basics\n- Tags\n- Forms\nPhase 2: CSS",
+  timeframe: "Two weeks",
+  startDate: "2026-10-20",
+  endDate: "2026-11-17",
+});
+
+test("pasted plan stays in the user message and never reaches the system message", () => {
+  const { system, user } = buildConvertMessages(pasteInput);
+  assert.match(user, /BEGIN PASTED PLAN/);
+  assert.match(user, /END PASTED PLAN/);
+  assert.match(user, /Phase 1: HTML basics/);
+  assert.doesNotMatch(system, /HTML basics/);
+});
+
+test("a converted plan is validated and date-bounded like an outline", () => {
+  const ok = parseConvertedTrack(JSON.stringify(makeOutline()), pasteInput);
+  assert.equal(ok.ok, true);
+
+  const late = makeOutline();
+  late.phases[0].items[0].absolute_date = "2026-12-25";
+  assert.equal(parseConvertedTrack(JSON.stringify(late), pasteInput).ok, false);
+});
+
+test("an over-limit or empty paste is rejected by the input schema", () => {
+  assert.equal(convertPlanInputSchema.safeParse({ ...pasteInput, plan: "" }).success, false);
+  assert.equal(convertPlanInputSchema.safeParse({ ...pasteInput, plan: "a".repeat(60_001) }).success, false);
+  assert.equal(convertPlanInputSchema.safeParse({ ...pasteInput, endDate: "2026-10-01" }).success, false);
+});

@@ -6,7 +6,8 @@ import { ArrowDown, ArrowUp, Check, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { FormSheet } from "@/components/shared/form-sheet";
-import { LoadingBar } from "@/components/shared/loading-bar";
+import { ConfirmDialog } from "@/components/tracks/confirm-dialog";
+import { Spinner } from "@/components/shared/spinner";
 import { fieldLabelClass, inputClass } from "@/components/tracks/fields";
 import { Select } from "@/components/ui/select";
 import {
@@ -51,10 +52,12 @@ export function StepSheet({
   const [title, setTitle] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [date, setDate] = React.useState("");
+  const [minutes, setMinutes] = React.useState("");
   const [url, setUrl] = React.useState("");
   const [targetPhase, setTargetPhase] = React.useState(phaseId);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = React.useState(false);
 
   // The form is filled from the step each time the sheet opens, so it never
   // shows the previous step's values.
@@ -63,9 +66,11 @@ export function StepSheet({
     setTitle(item?.title ?? "");
     setDescription(item?.description ?? "");
     setDate(item?.target_date ?? "");
+    setMinutes(item?.estimated_minutes ? String(item.estimated_minutes) : "");
     setUrl(item?.resource_url ?? "");
     setTargetPhase(item?.phase_id ?? phaseId);
     setError(null);
+    setConfirmingRemove(false);
   }, [open, item, phaseId]);
 
   const close = () => {
@@ -87,16 +92,28 @@ export function StepSheet({
     }
 
     setBusy(true);
+    const parsedMinutes = minutes.trim() === "" ? null : Number(minutes);
+    if (parsedMinutes !== null && (!Number.isInteger(parsedMinutes) || parsedMinutes < 5 || parsedMinutes > 480)) {
+      setBusy(false);
+      fail("Estimate must be between 5 and 480 minutes.");
+      return;
+    }
     const payload = {
       title: title.trim(),
       description: description.trim() || null,
       resource_url: url.trim() || null,
       target_date: date || null,
+      estimated_minutes: parsedMinutes,
     };
 
-    const result = editing
-      ? await updateTrackItem(item.id, payload)
-      : await createTrackItem(trackId, phaseId, payload);
+    let result: { error?: string };
+    try {
+      result = editing
+        ? await updateTrackItem(item.id, payload)
+        : await createTrackItem(trackId, phaseId, payload);
+    } catch {
+      result = { error: "We couldn't save this step. Please try again." };
+    }
     setBusy(false);
 
     if (result.error) {
@@ -112,10 +129,13 @@ export function StepSheet({
 
   const remove = async () => {
     if (busy || !item) return;
-    if (!window.confirm(`Remove "${item.title}"?`)) return;
-
     setBusy(true);
-    const result = await deleteTrackItem(item.id);
+    let result: { error?: string };
+    try {
+      result = await deleteTrackItem(item.id);
+    } catch {
+      result = { error: "We couldn't remove this step. Please try again." };
+    }
     setBusy(false);
 
     if (result.error) {
@@ -125,6 +145,7 @@ export function StepSheet({
 
     haptics.delete();
     toast.success("Step removed");
+    setConfirmingRemove(false);
     router.refresh();
     onClose();
   };
@@ -132,7 +153,12 @@ export function StepSheet({
   const shift = async (direction: "up" | "down") => {
     if (busy || !item) return;
     setBusy(true);
-    const result = await moveTrackItem(item.id, direction);
+    let result: { error?: string };
+    try {
+      result = await moveTrackItem(item.id, direction);
+    } catch {
+      result = { error: "We couldn't move this step. Please try again." };
+    }
     setBusy(false);
 
     if (result.error) {
@@ -147,7 +173,12 @@ export function StepSheet({
   const rephase = async (nextPhaseId: string) => {
     if (busy || !item || nextPhaseId === item.phase_id) return;
     setBusy(true);
-    const result = await moveTrackItemToPhase(item.id, nextPhaseId);
+    let result: { error?: string };
+    try {
+      result = await moveTrackItemToPhase(item.id, nextPhaseId);
+    } catch {
+      result = { error: "We couldn't move this step. Please try again." };
+    }
     setBusy(false);
 
     if (result.error) {
@@ -211,6 +242,24 @@ export function StepSheet({
             A step with no date still shows on the plan, but it never reaches
             the calendar.
           </p>
+        </div>
+
+        <div>
+          <label htmlFor="step-minutes" className={fieldLabelClass}>
+            Time estimate <span className="font-normal text-muted-foreground/60">(minutes, optional)</span>
+          </label>
+          <input
+            id="step-minutes"
+            type="number"
+            min={5}
+            max={480}
+            step={5}
+            value={minutes}
+            onChange={(event) => setMinutes(event.target.value)}
+            placeholder="e.g. 45"
+            className={cn(inputClass, "h-10 text-sm")}
+            inputMode="numeric"
+          />
         </div>
 
         <div>
@@ -283,7 +332,7 @@ export function StepSheet({
             </button>
             <button
               type="button"
-              onClick={() => void remove()}
+              onClick={() => setConfirmingRemove(true)}
               disabled={busy}
               className="glass-btn-base glass-btn-ghost ml-auto flex h-11 items-center gap-2 rounded-field px-3 text-xs text-danger hover:bg-danger-soft/60 disabled:opacity-40"
             >
@@ -300,10 +349,21 @@ export function StepSheet({
           disabled={busy}
           className="glass-btn-base glass-btn-primary flex h-11 w-full items-center justify-center gap-2 rounded-field text-sm disabled:opacity-60"
         >
-          {busy ? <LoadingBar className="h-1 w-10" /> : <Check className="h-4 w-4" />}
+          {busy ? <Spinner /> : <Check className="h-4 w-4" />}
           {busy ? "Saving…" : editing ? "Save step" : "Add step"}
         </motion.button>
       </div>
+      {editing && (
+        <ConfirmDialog
+          open={confirmingRemove}
+          onClose={() => setConfirmingRemove(false)}
+          onConfirm={() => void remove()}
+          busy={busy}
+          title="Remove step?"
+          confirmLabel="Remove step"
+          body={<p>Remove “{item.title}”?</p>}
+        />
+      )}
     </FormSheet>
   );
 }

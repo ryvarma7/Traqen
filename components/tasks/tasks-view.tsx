@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/shared/skeleton";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDownNarrowWide,
@@ -40,9 +41,21 @@ const TaskForm = dynamic(
   () => import("@/components/tasks/task-form").then((mod) => mod.TaskForm),
   {
     loading: () => (
-      <p role="status" className="py-4 text-sm text-muted-foreground">
-        Loading task form…
-      </p>
+      <div role="status" aria-label="Loading form" className="space-y-4 py-2">
+        <div className="space-y-1.5">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-10 w-full rounded-field" />
+        </div>
+        <div className="space-y-1.5">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-10 w-full rounded-field" />
+        </div>
+        <div className="space-y-1.5">
+          <Skeleton className="h-3 w-14" />
+          <Skeleton className="h-20 w-full rounded-field" />
+        </div>
+        <Skeleton className="h-10 w-28 rounded-field" />
+      </div>
     ),
   }
 );
@@ -55,7 +68,11 @@ export function TasksView({
   const isMobile = useIsMobile();
   const reduceMotion = useMotionPreferences();
   const accordionId = React.useId();
-  const [sheet, setSheet] = React.useState<{ open: boolean; editing: string | null; preset: string }>({
+  const [sheet, setSheet] = React.useState<{
+    open: boolean;
+    editing: string | null;
+    preset: Task["status"];
+  }>({
     open: false,
     editing: null,
     preset: "To do",
@@ -351,7 +368,8 @@ export function TasksView({
       >
         {/* FormSheet gates mounting and retains the form throughout its exit. */}
         <TaskForm
-          item={editing ?? (sheet.open ? ({ status: sheet.preset } as Task) : null)}
+          item={editing}
+          presetStatus={sheet.open ? sheet.preset : "To do"}
           onClose={closeSheet}
         />
       </FormSheet>

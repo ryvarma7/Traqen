@@ -30,7 +30,12 @@ export function NotesInline({
 
   const save = async () => {
     setBusy(true);
-    const result = await onSave(draft);
+    let result: { error?: string };
+    try {
+      result = await onSave(draft);
+    } catch {
+      result = { error: "We couldn't save these notes. Please try again." };
+    }
     setBusy(false);
     if (result.error) {
       haptics.error();

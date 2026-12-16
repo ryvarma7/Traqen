@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { Spinner } from "@/components/shared/spinner";
 import { motion } from "framer-motion";
-import { Eye, EyeOff, LoaderCircle, Pin } from "lucide-react";
+import { Eye, EyeOff, Pin } from "lucide-react";
 import { ColorDot } from "@/components/notes/color-dot";
 import { useMotionPreferences } from "@/components/shared/motion-provider";
 import { relativeTime } from "@/lib/dates";
@@ -85,7 +86,7 @@ export const NoteGrid = React.memo(function NoteGrid({
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-wait disabled:opacity-70"
                 >
                   {pending ? (
-                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                    <Spinner />
                   ) : hidden ? (
                     <EyeOff className="h-3.5 w-3.5" />
                   ) : (
@@ -103,7 +104,7 @@ export const NoteGrid = React.memo(function NoteGrid({
                   {note.content}
                 </p>
               ))}
-            <span className="mt-auto pt-3 text-2xs text-muted-foreground">
+            <span suppressHydrationWarning className="mt-auto pt-3 text-2xs text-muted-foreground">
               {relativeTime(note.updated_at)}
             </span>
           </motion.div>

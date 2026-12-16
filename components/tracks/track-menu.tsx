@@ -29,19 +29,22 @@ export function TrackMenu({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     // pointerdown (not click) so the trigger toggle can't immediately re-open
-    // what the outside handler just closed.
+    // what the outside handler just closed. The mobile sheet is portalled to
+    // <body>, outside rootRef — it relies on ModalShell's backdrop/Escape, so
+    // the outside-pointerdown check is desktop-only or the sheet unmounts
+    // before its item's click fires.
     const onPointerDown = (e: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointerDown);
+    if (!isMobile) document.addEventListener("pointerdown", onPointerDown);
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [open]);
+  }, [open, isMobile]);
 
   const items: React.ReactNode = (
     <div className="flex flex-col p-1.5">

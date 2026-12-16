@@ -32,9 +32,11 @@ type FormData = z.infer<typeof schema>;
 
 export function TaskForm({
   item,
+  presetStatus = "To do",
   onClose,
 }: {
   item: Task | null;
+  presetStatus?: Task["status"];
   onClose: () => void;
 }) {
   const [error, setError] = React.useState<string | null>(null);
@@ -50,7 +52,7 @@ export function TaskForm({
       title: item?.title ?? "",
       description: item?.description ?? "",
       notes: item?.notes ?? "",
-      status: item?.status ?? "To do",
+      status: item?.status ?? presetStatus,
       priority: item?.priority ?? "Medium",
       due_date: item?.due_date ?? "",
       category: item?.category ?? "",
@@ -63,28 +65,38 @@ export function TaskForm({
 
   const onSubmit = async (data: FormData) => {
     setError(null);
-    const result = await saveTask(data, item?.id);
-    if (result.error) {
+    try {
+      const result = await saveTask(data, item?.id);
+      if (result.error) {
+        haptics.error();
+        setError(result.error);
+        return;
+      }
+      haptics.success();
+      toast.success(item ? "Task updated" : "Task added");
+      onClose();
+    } catch {
       haptics.error();
-      setError(result.error);
-      return;
+      setError("We couldn't save this task. Please try again.");
     }
-    haptics.success();
-    toast.success(item ? "Task updated" : "Task added");
-    onClose();
   };
 
   const remove = async () => {
     if (!item) return;
-    const result = await deleteTask(item.id);
-    if (result.error) {
+    try {
+      const result = await deleteTask(item.id);
+      if (result.error) {
+        haptics.error();
+        toast.error(result.error);
+        return;
+      }
+      haptics.delete();
+      toast.success("Task deleted");
+      onClose();
+    } catch {
       haptics.error();
-      toast.error(result.error);
-      return;
+      toast.error("We couldn't delete this task. Please try again.");
     }
-    haptics.delete();
-    toast.success("Task deleted");
-    onClose();
   };
 
   return (

@@ -33,9 +33,9 @@ export async function logInWithGoogle(): Promise<AuthResult> {
 
 export async function logOut(): Promise<AuthResult> {
   const supabase = await createClient();
-  // Local scope clears this browser's session without waiting for a global
-  // token-revocation request. The cookie is the session boundary for this app.
-  const { error } = await supabase.auth.signOut({ scope: "local" });
+  // Global scope revokes the session's refresh tokens server-side, so a
+  // copied session token stops working after logout.
+  const { error } = await supabase.auth.signOut({ scope: "global" });
   if (error) return { error: "We couldn't sign you out. Please try again." };
 
   revalidatePath("/", "layout");

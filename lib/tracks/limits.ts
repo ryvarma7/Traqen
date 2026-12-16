@@ -21,10 +21,12 @@ export const LEARNING_PLAN_LIMITS = {
   specs: 120_000,
   /** "Time frame" — e.g. "6 weeks", "3 months", "exam-ready". */
   timeframe: 500,
+  /** Pasted plan box — 60,000 characters. */
+  plan: 60_000,
   /** Maximum phase count that fits the server action's generation budget. */
-  maxPhases: 12,
+  maxPhases: 20,
   /** Maximum steps in any single phase. */
-  maxItemsPerPhase: 16,
+  maxItemsPerPhase: 24,
   /** Maximum steps in a complete generated/imported plan. */
-  maxItems: 96,
+  maxItems: 160,
 } as const;

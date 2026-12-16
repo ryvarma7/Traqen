@@ -422,6 +422,39 @@ body:has(.app-scene)::after {
     }
   }
 
+  /* Top-of-viewport indeterminate progress bar for route navigation. Thin,
+     monochrome, full width — replaces the old pill bar on a blurred veil. */
+  .loading-bar-top {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    border-radius: 0;
+    background: transparent;
+    z-index: 70;
+  }
+
+  .loading-bar-top::before {
+    width: 30%;
+    background: rgba(255, 255, 255, 0.9);
+  }
+
+  /* Compact monochrome spinner for pending actions inside controls. */
+  .spinner {
+    display: inline-block;
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    border-radius: 9999px;
+    border: 1.5px solid color-mix(in srgb, currentColor 22%, transparent);
+    border-top-color: currentColor;
+    animation: spinner-rotate 0.75s linear infinite;
+  }
+
+  @keyframes spinner-rotate {
+    to { transform: rotate(360deg); }
+  }
+
   /* Loading placeholder blocks for route skeletons. */
   .skeleton {
     border-radius: 6px;
@@ -453,5 +486,6 @@ body:has(.app-scene)::after {
       transform: translate3d(0, 0, 0);
     }
     .skeleton { animation: none; }
+    .spinner { animation: none; border-top-color: currentColor; }
   }
 }

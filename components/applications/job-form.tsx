@@ -81,28 +81,38 @@ export function JobForm({
 
   const onSubmit = async (data: FormData) => {
     setError(null);
-    const result = await saveJobApplication(data, item?.id);
-    if (result.error) {
+    try {
+      const result = await saveJobApplication(data, item?.id);
+      if (result.error) {
+        haptics.error();
+        setError(result.error);
+        return;
+      }
+      haptics.success();
+      toast.success(item ? "Application updated" : "Application added");
+      onClose();
+    } catch {
       haptics.error();
-      setError(result.error);
-      return;
+      setError("We couldn't save this application. Please try again.");
     }
-    haptics.success();
-    toast.success(item ? "Application updated" : "Application added");
-    onClose();
   };
 
   const remove = async () => {
     if (!item) return;
-    const result = await deleteJobApplication(item.id);
-    if (result.error) {
+    try {
+      const result = await deleteJobApplication(item.id);
+      if (result.error) {
+        haptics.error();
+        toast.error(result.error);
+        return;
+      }
+      haptics.delete();
+      toast.success("Application deleted");
+      onClose();
+    } catch {
       haptics.error();
-      toast.error(result.error);
-      return;
+      toast.error("We couldn't delete this application. Please try again.");
     }
-    haptics.delete();
-    toast.success("Application deleted");
-    onClose();
   };
 
   const add = (field: string) => (value: string) =>

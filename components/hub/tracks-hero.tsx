@@ -6,7 +6,7 @@ import { ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { CountdownPill } from "@/components/shared/countdown-pill";
-import { LoadingBar } from "@/components/shared/loading-bar";
+import { Spinner } from "@/components/shared/spinner";
 import { setTrackItemStatus } from "@/lib/actions/tracks";
 import { haptics } from "@/lib/haptics";
 import { useMotionPreferences } from "@/components/shared/motion-provider";
@@ -54,10 +54,16 @@ export function TracksHero({ focus }: { focus: HubTrackFocus | null }) {
 
   const markDone = async () => {
     if (busy) return;
+    const target = item;
     const next = done ? "To do" : "Done";
     setBusy(true);
 
-    const result = await setTrackItemStatus(item.id, next);
+    let result: { error?: string };
+    try {
+      result = await setTrackItemStatus(target.id, next);
+    } catch {
+      result = { error: "We couldn't update this step. Please try again." };
+    }
     setBusy(false);
 
     if (result.error) {
@@ -66,22 +72,52 @@ export function TracksHero({ focus }: { focus: HubTrackFocus | null }) {
       return;
     }
 
+    setItem((current) =>
+      current && current.id === target.id
+        ? { ...current, status: next }
+        : current
+    );
+
+    if (next !== "Done") {
+      haptics.tapLight();
+      return;
+    }
+
     haptics.success();
     toast("Step completed", {
-      description: item.title,
+      id: `hub-step-done-${target.id}`,
+      description: target.title,
       action: {
         label: "Undo",
-        onClick: () => {
-          setItem((current) =>
-            current ? { ...current, status: "To do" } : current
-          );
-          void setTrackItemStatus(item.id, "To do");
-        },
+        onClick: () => void undoDone(target),
       },
       duration: 6000,
     });
+  };
 
-    setItem((current) => (current ? { ...current, status: next } : current));
+  /** Puts a just-completed step back, with a rollback if the write fails. */
+  const undoDone = async (target: HubTrackStep) => {
+    const setStatusLocal = (status: string) =>
+      setItem((current) =>
+        current && current.id === target.id
+          ? { ...current, status }
+          : current
+      );
+
+    setStatusLocal("To do");
+    let result: { error?: string };
+    try {
+      result = await setTrackItemStatus(target.id, "To do");
+    } catch {
+      result = { error: "We couldn't update this step. Please try again." };
+    }
+    if (result.error) {
+      setStatusLocal("Done");
+      haptics.error();
+      toast.error(result.error);
+      return;
+    }
+    haptics.tapLight();
   };
 
   return (
@@ -128,7 +164,7 @@ export function TracksHero({ focus }: { focus: HubTrackFocus | null }) {
             )}
           >
             {busy ? (
-              <LoadingBar className="h-1 w-8" />
+              <Spinner />
             ) : (
               <Check className="h-4 w-4" strokeWidth={3} />
             )}

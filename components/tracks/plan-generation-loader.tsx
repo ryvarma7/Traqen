@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Sparkles } from "lucide-react";
+import { Minimize2, Sparkles } from "lucide-react";
 import { useMotionPreferences } from "@/components/shared/motion-provider";
 import { blurIn, blurInTransition } from "@/lib/motion";
 
@@ -11,7 +11,7 @@ export function PlanGenerationLoader({
   onContinueInBackground,
 }: {
   topic?: string;
-  onContinueInBackground: () => void;
+  onContinueInBackground?: () => void;
 }) {
   const reduceMotion = useMotionPreferences();
   const topicLabel = topic?.trim();
@@ -69,19 +69,21 @@ export function PlanGenerationLoader({
           />
         ))}
       </div>
-      <button
-        type="button"
-        onClick={onContinueInBackground}
-        className="glass-btn-base glass-btn-outline mt-7 min-h-11 w-full max-w-xs rounded-field px-4 text-sm"
-      >
-        <span className="flex h-5 w-5 items-center justify-center rounded-full border border-white/25">
-          <span className="h-1.5 w-1.5 rounded-full bg-white/80" />
-        </span>
-        Continue in background
-      </button>
-      <p className="mt-2 max-w-xs text-2xs leading-relaxed text-muted-foreground/60">
-        We&apos;ll let you know here when your plan is ready.
-      </p>
+      {onContinueInBackground && (
+        <div className="mt-7 flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={onContinueInBackground}
+            className="glass-btn-base glass-btn-ghost inline-flex min-h-11 items-center gap-2 rounded-field px-4 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Continue in background
+          </button>
+          <p className="max-w-xs text-2xs leading-relaxed text-muted-foreground/60">
+            We&apos;ll notify you here when it&apos;s ready.
+          </p>
+        </div>
+      )}
       <span className="sr-only">This can take a couple of minutes.</span>
     </motion.div>
   );

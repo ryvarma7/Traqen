@@ -140,8 +140,19 @@ const StepNode = React.forwardRef<
 
       {/* `mt-auto` keeps the count on the same line across the row however
           many lines the name above it took. */}
-      <span className="mt-auto font-mono text-2xs tabular-nums text-muted-foreground">
-        {done}/{total}
+      <span className="mt-auto flex w-full flex-col items-center gap-1">
+        <span className="h-0.5 w-full max-w-[4.5rem] overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+          <span
+            className={cn(
+              "block h-full rounded-full",
+              isDone ? "bg-white/70" : "bg-white"
+            )}
+            style={{ width: total > 0 ? `${Math.round((done / total) * 100)}%` : "0%" }}
+          />
+        </span>
+        <span className="font-mono text-2xs tabular-nums text-muted-foreground">
+          {done}/{total}
+        </span>
       </span>
     </button>
   );

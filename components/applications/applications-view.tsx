@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/shared/skeleton";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpDown,
@@ -42,9 +43,21 @@ const JobForm = dynamic(
   () => import("@/components/applications/job-form").then((mod) => mod.JobForm),
   {
     loading: () => (
-      <p role="status" className="py-4 text-sm text-muted-foreground">
-        Loading application form…
-      </p>
+      <div role="status" aria-label="Loading form" className="space-y-4 py-2">
+        <div className="space-y-1.5">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-10 w-full rounded-field" />
+        </div>
+        <div className="space-y-1.5">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-10 w-full rounded-field" />
+        </div>
+        <div className="space-y-1.5">
+          <Skeleton className="h-3 w-14" />
+          <Skeleton className="h-20 w-full rounded-field" />
+        </div>
+        <Skeleton className="h-10 w-28 rounded-field" />
+      </div>
     ),
   }
 );
@@ -53,9 +66,21 @@ const HackathonForm = dynamic(
   () => import("@/components/applications/hackathon-form").then((mod) => mod.HackathonForm),
   {
     loading: () => (
-      <p role="status" className="py-4 text-sm text-muted-foreground">
-        Loading hackathon form…
-      </p>
+      <div role="status" aria-label="Loading form" className="space-y-4 py-2">
+        <div className="space-y-1.5">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-10 w-full rounded-field" />
+        </div>
+        <div className="space-y-1.5">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-10 w-full rounded-field" />
+        </div>
+        <div className="space-y-1.5">
+          <Skeleton className="h-3 w-14" />
+          <Skeleton className="h-20 w-full rounded-field" />
+        </div>
+        <Skeleton className="h-10 w-28 rounded-field" />
+      </div>
     ),
   }
 );

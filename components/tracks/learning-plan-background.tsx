@@ -46,6 +46,16 @@ type BackgroundPlanContextValue = {
 
 const BackgroundPlanContext = React.createContext<BackgroundPlanContextValue | null>(null);
 
+function sameInput(a: LearningPlanInput, b: LearningPlanInput): boolean {
+  return (
+    a.topic === b.topic &&
+    a.specs === b.specs &&
+    a.timeframe === b.timeframe &&
+    a.startDate === b.startDate &&
+    (a.endDate ?? null) === (b.endDate ?? null)
+  );
+}
+
 function createJobId(): string {
   if (typeof globalThis.crypto?.randomUUID === "function") {
     return globalThis.crypto.randomUUID();
@@ -65,7 +75,19 @@ export function LearningPlanBackgroundProvider({
   const start = React.useCallback(
     (input: LearningPlanInput, background = false): BackgroundPlanStart => {
       const current = jobRef.current;
-      if (current?.status === "generating" && promiseRef.current) {
+      // Only reuse the in-flight job when it was started for the same request.
+      // Reusing it for a new topic returned the old plan while the form held
+      // the new topic's dates.
+      if (
+        current?.status === "generating" &&
+        promiseRef.current &&
+        sameInput(current.input, input)
+      ) {
+        if (background && !current.background) {
+          const nextJob = { ...current, background: true };
+          jobRef.current = nextJob;
+          setJob(nextJob);
+        }
         return promiseRef.current;
       }
 
@@ -138,6 +160,9 @@ export function LearningPlanBackgroundProvider({
   }, []);
 
   const clear = React.useCallback(() => {
+    // Never discard an in-flight generation: its result would be dropped (and
+    // the quota spent) with no way to recover it. Use continueInBackground.
+    if (jobRef.current?.status === "generating") return;
     jobRef.current = null;
     promiseRef.current = null;
     setJob(null);
@@ -199,10 +224,10 @@ function BackgroundPlanPopup() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
           transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: "easeOut" }}
-          className="pointer-events-none fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[60] md:inset-x-auto md:bottom-5 md:right-5"
+          className="pointer-events-none fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[60] mx-auto max-w-md md:inset-x-auto md:bottom-auto md:right-5 md:top-5 md:mx-0 md:w-[24rem] md:max-w-none"
           aria-live="polite"
         >
-          <div className="pointer-events-auto w-full max-w-md rounded-card border border-white/15 bg-[#151515] p-4 shadow-modal md:w-[24rem]">
+          <div className="pointer-events-auto glass-modal w-full rounded-card p-4">
             <div className="flex items-start gap-3">
               <StatusIcon status={job.status} reduceMotion={reduceMotion} />
               <div className="min-w-0 flex-1">
@@ -217,7 +242,7 @@ function BackgroundPlanPopup() {
                     </p>
                     <p className="mt-1 break-words text-xs leading-relaxed text-muted-foreground">
                       {job.status === "generating"
-                        ? "You can keep using Traqen. We’ll let you know here when it’s ready."
+                        ? "You can keep using Traqen. We’ll notify you here when it’s ready."
                         : job.status === "ready"
                           ? "Review the milestones, adjust the dates, and start tracking."
                           : job.error ?? "Try again and we’ll rebuild it from your original request."}
@@ -240,9 +265,16 @@ function BackgroundPlanPopup() {
                 </p>
 
                 {job.status === "generating" && (
-                  <div className="mt-3 flex items-center gap-2 text-2xs text-muted-foreground/75">
-                    <span className="h-1.5 w-1.5 rounded-full bg-white/70" />
-                    <span>AI planning in the background</span>
+                  <div className="mt-3 h-0.5 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                    {reduceMotion ? (
+                      <div className="h-full w-1/3 rounded-full bg-white/50" />
+                    ) : (
+                      <motion.div
+                        className="h-full w-1/3 rounded-full bg-white/50"
+                        animate={{ x: ["-100%", "300%"] }}
+                        transition={{ duration: 1.4, ease: "easeInOut", repeat: Infinity }}
+                      />
+                    )}
                   </div>
                 )}
 

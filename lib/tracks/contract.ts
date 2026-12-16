@@ -70,9 +70,14 @@ export const resourceUrlSchema = z
   .nullable()
   .refine((value) => {
     if (!value || value.trim() === "-") return true;
+    const trimmed = value.trim();
+    if (!/^https?:\/\/[^\s]+$/i.test(trimmed)) return false;
     try {
-      const url = new URL(value.trim());
-      return url.protocol === "https:" || url.protocol === "http:";
+      const url = new URL(trimmed);
+      return (
+        (url.protocol === "https:" || url.protocol === "http:") &&
+        url.hostname.length > 0
+      );
     } catch {
       return false;
     }
@@ -83,6 +88,7 @@ const itemSchema = z.object({
   title: z.string().trim().min(1).max(500),
   description: z.string().max(5000).optional().nullable(),
   resource_url: resourceUrlSchema,
+  estimated_minutes: z.number().int().min(5).max(480).optional().nullable(),
   absolute_date: isoDate.optional().nullable(),
   offset_days: z.number().int().min(0).max(3650).optional().nullable(),
 }).strict();
@@ -160,21 +166,23 @@ export function extractJsonObject(raw: string): unknown | null {
       const character = candidate[index];
 
       if (inString) {
+        if (escaped) {
+          escaped = false;
+          continue;
+        }
         if (character === "\\") {
-          escaped = !escaped;
-        } else if (character === '"') {
+          escaped = true;
+          continue;
+        }
+        if (character === '"') {
           inString = false;
         }
         continue;
       }
 
-      if (character === "\\") {
-        escaped = true;
-        continue;
-      }
-
       if (character === '"') {
         inString = true;
+        escaped = false;
         continue;
       }
 
@@ -303,11 +311,15 @@ export function normalizeGeneratedDates(
  * whole plan.
  */
 export function stripReasoningKey(value: unknown): unknown {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  if (Array.isArray(value)) return value.map(stripReasoningKey);
+  if (!value || typeof value !== "object") return value;
   const record = value as Record<string, unknown>;
-  if (!("thinking" in record)) return value;
-  const { thinking: _reasoning, ...rest } = record;
-  return rest;
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(record)) {
+    if (key === "thinking") continue;
+    out[key] = stripReasoningKey(entry);
+  }
+  return out;
 }
 
 /** Extracts, validates, and date-bounds a model-generated learning plan. */

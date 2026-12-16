@@ -22,13 +22,6 @@ export function FormSheet({
 }) {
   const isMobile = useIsMobile();
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
   return (
     <ModalShell open={open} onClose={onClose} variant={isMobile ? "sheet" : "centered"}>
       <SheetHeader title={title} headerRight={headerRight} onClose={onClose} />

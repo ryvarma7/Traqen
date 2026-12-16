@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { LoadingBar } from "@/components/shared/loading-bar";
+import { Spinner } from "@/components/shared/spinner";
 
 /** Full-screen loading overlay shown right after Google sign-in. */
 export function PostLoginLoader({
@@ -41,7 +41,7 @@ export function PostLoginLoader({
           aria-label="Loading"
           role="status"
         >
-          <LoadingBar />
+          <Spinner className="h-5 w-5" />
         </motion.div>
       )}
     </AnimatePresence>

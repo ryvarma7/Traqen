@@ -99,28 +99,38 @@ export function HackathonForm({
 
   const onSubmit = async (data: FormData) => {
     setError(null);
-    const result = await saveHackathon(data, item?.id);
-    if (result.error) {
+    try {
+      const result = await saveHackathon(data, item?.id);
+      if (result.error) {
+        haptics.error();
+        setError(result.error);
+        return;
+      }
+      haptics.success();
+      toast.success(item ? "Hackathon updated" : "Hackathon added");
+      onClose();
+    } catch {
       haptics.error();
-      setError(result.error);
-      return;
+      setError("We couldn't save this hackathon. Please try again.");
     }
-    haptics.success();
-    toast.success(item ? "Hackathon updated" : "Hackathon added");
-    onClose();
   };
 
   const remove = async () => {
     if (!item) return;
-    const result = await deleteHackathon(item.id);
-    if (result.error) {
+    try {
+      const result = await deleteHackathon(item.id);
+      if (result.error) {
+        haptics.error();
+        toast.error(result.error);
+        return;
+      }
+      haptics.delete();
+      toast.success("Hackathon deleted");
+      onClose();
+    } catch {
       haptics.error();
-      toast.error(result.error);
-      return;
+      toast.error("We couldn't delete this hackathon. Please try again.");
     }
-    haptics.delete();
-    toast.success("Hackathon deleted");
-    onClose();
   };
 
   const add = (field: string) => (value: string) =>

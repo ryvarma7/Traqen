@@ -51,6 +51,7 @@ export function CountdownPill({
 
   return (
     <span
+      suppressHydrationWarning
       className={cn(
         "inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-2xs font-medium tabular-nums backdrop-blur-sm",
         tone,

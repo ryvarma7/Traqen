@@ -58,6 +58,7 @@ const outlineItemSchema = z
     title: z.string().trim().min(1).max(500),
     /** One sentence: what the learner does and what it produces. */
     objective: z.string().trim().min(1).max(2000),
+    expected_minutes: z.number().int().min(15).max(240).optional().nullable(),
     absolute_date: isoDate,
     offset_days: z.number().int().min(0).max(3650).optional().nullable(),
   })
@@ -97,7 +98,7 @@ export const outlineSchema = z
  * example can never drift out of sync with the schema, and it only ever
  * demonstrates the shape of the JSON, never the content.
  */
-const FORMAT_EXAMPLE = {
+export const FORMAT_EXAMPLE = {
   track_title: "Ship a tested HTTP API with TypeScript",
   description:
     "A hands-on course for developers who already write JavaScript. You finish able to design, implement, test and document a small HTTP service. Every phase ends with a working artefact you can show.",
@@ -111,6 +112,7 @@ const FORMAT_EXAMPLE = {
           title: "Scaffold a strict TypeScript service with a test runner",
           objective:
             "Create the project with strict mode and noUncheckedIndexedAccess enabled, add a test runner, and get one unit test passing.",
+          expected_minutes: 90,
           absolute_date: "2026-01-05",
           offset_days: null,
         },
@@ -119,6 +121,7 @@ const FORMAT_EXAMPLE = {
             "Trace one existing request handler end to end and note its failure modes",
           objective:
             "Follow one request from the route to the database and write down every branch it takes.",
+          expected_minutes: 90,
           absolute_date: "2026-01-07",
           offset_days: null,
         },
@@ -134,6 +137,7 @@ const FORMAT_EXAMPLE = {
             "Implement a user registration endpoint with validation and error responses",
           objective:
             "Accept the payload, reject invalid input with a structured error, and persist the valid one.",
+          expected_minutes: 90,
           absolute_date: "2026-01-12",
           offset_days: null,
         },
@@ -141,6 +145,7 @@ const FORMAT_EXAMPLE = {
           title: "Cover the registration endpoint with five tests, including one failure case",
           objective:
             "Write tests for the happy path, a missing field, a duplicate user and a database error.",
+          expected_minutes: 90,
           absolute_date: "2026-01-15",
           offset_days: null,
         },
@@ -155,6 +160,7 @@ const FORMAT_EXAMPLE = {
           title: "Package, document and deploy the service with a written README",
           objective:
             "Add a README with setup steps and an endpoint list, then run the service from a clean clone.",
+          expected_minutes: 90,
           absolute_date: "2026-01-22",
           offset_days: null,
         },
@@ -163,6 +169,7 @@ const FORMAT_EXAMPLE = {
             "Run a self-review against the course objectives and write your next-steps list",
           objective:
             "Re-check each endpoint against its test, fix one weakness, and list the next three topics to learn.",
+          expected_minutes: 90,
           absolute_date: "2026-01-24",
           offset_days: null,
         },
@@ -227,6 +234,7 @@ export function buildOutlineMessages(
       ? "- objective: one short sentence naming what the learner does and what it produces. Plain text only, no markdown, no bullet characters."
       : "- objective: one short sentence, about fifteen to twenty words, naming what the learner concretely does and the artefact or observable result it produces. Be specific about the inputs, tools or material involved, because this sentence is the seed the step's full instructions are written from later. Keep it short: the full instruction is written separately, and a long objective here makes the whole plan too slow to generate. Plain text only, no markdown, no bullet characters, no code blocks.",
     "- Every phase contains at least one step that produces a tangible artefact: code, notes, a diagram, a dataset, a written summary or a deck.",
+    "- expected_minutes: a realistic single-session estimate in minutes, an integer from 15 to 240 (most steps 45–120).",
     "",
     "SCHEDULING",
     "- Schedule every step on a day. The plan covers the whole window and does not bunch up at the start.",
@@ -254,12 +262,15 @@ export function buildOutlineMessages(
     "- Use the exact property names and value types shown in the schema.",
     compact
       ? "- The previous answer was cut short. Return a leaner course plan: fewer phases, fewer steps in each, and shorter objectives, but still a complete course that covers the topic from start to finish."
-      : "- Create as many phases and as many steps per phase as the course genuinely needs, and no more. There is no fixed count: the topic, the specifications and the window decide the shape of the course. A phase holds the steps it needs, whether that is one or twenty.",
+      : `- Create as many phases and as many steps per phase as the course genuinely needs, and no more. There is no fixed count: the topic, the specifications and the window decide the shape of the course. A phase holds the steps it needs, from one up to the ${LEARNING_PLAN_LIMITS.maxItemsPerPhase} step maximum; never exceed ${LEARNING_PLAN_LIMITS.maxItemsPerPhase} steps in a phase.`,
+    "- Hard ceilings: at most " +
+      `${LEARNING_PLAN_LIMITS.maxPhases} phases and at most ${LEARNING_PLAN_LIMITS.maxItems} steps in total. ` +
+      "These are upper bounds, not targets; never exceed them.",
     "- The FORMAT EXAMPLE shows the shape only. The number of phases and steps in it is a placeholder; the course decides the real number.",
     "- Never populate both date fields for an action.",
     "",
     "EXACT JSON SCHEMA",
-    '{"track_title":"string","description":"string or null","phases":[{"title":"string","description":"string or null","items":[{"title":"string","objective":"string","absolute_date":"YYYY-MM-DD or null","offset_days":"integer or null"}]}]}',
+    '{"track_title":"string","description":"string or null","phases":[{"title":"string","description":"string or null","items":[{"title":"string","objective":"string","expected_minutes":"integer 15-240","absolute_date":"YYYY-MM-DD or null","offset_days":"integer or null"}]}]}',
     "",
     "FORMAT EXAMPLE (structure only. The titles, objectives and dates below are placeholders; never copy them.)",
     JSON.stringify(FORMAT_EXAMPLE, null, 2),
@@ -322,6 +333,7 @@ export function parseOutline(
         title: item.title,
         description: item.objective,
         resource_url: null,
+        estimated_minutes: item.expected_minutes ?? null,
         absolute_date: item.absolute_date ?? null,
         offset_days: item.offset_days ?? null,
       })),

@@ -106,6 +106,7 @@ export type TrackItem = {
   description: string | null;
   resource_url: string | null;
   target_date: string | null;
+  estimated_minutes: number | null;
   status: "To do" | "In progress" | "Done";
 };
 

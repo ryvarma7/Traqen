@@ -75,9 +75,12 @@ const DEFAULT_TIMEOUT_MS = 180_000;
 const MAX_ATTEMPTS = 4;
 const RETRY_DELAY_MS = 1_000;
 // The planner emits several nested objects and, with reasoning on, a reasoning
-// trace first. Nemotron 3 Ultra tops out at 32,768 output tokens, so this
-// leaves room for both the trace and the answer.
-const MAX_OUTPUT_TOKENS = 16_384;
+// trace first. The output budget is shared between the trace and the answer,
+// and inkling-2-mini reasons heavily (a 46-step outline used ~92% of the old
+// 16k budget, so a larger plan would truncate). 32,768 leaves headroom for the
+// bigger envelope (up to 160 steps) while staying well away from the model's
+// own ceiling.
+const MAX_OUTPUT_TOKENS = 32_768;
 // NVIDIA's own guidance for the Nemotron 3 family is temperature 1.0 with
 // top_p 0.95. The strict JSON contract is enforced by the prompt and by the
 // server-side Zod schema, not by the sampler.
@@ -280,6 +283,22 @@ function configuredEffort(): NvidiaThinkingEffort {
  * NVIDIA_MODEL is intentionally required. This client does not select or
  * infer a provider model ID, which keeps deployment configuration explicit.
  */
+/** Sleeps for `ms` unless the signal aborts first; resolves false on abort. */
+function abortableSleep(ms: number, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(true);
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export async function generateNvidiaText(
   prompt: string,
   options: NvidiaTextOptions = {}
@@ -319,6 +338,8 @@ export async function generateNvidiaText(
     // generation survives an older or stricter deployment.
     let jsonMode = options.jsonMode !== false;
     let templateExtras = true;
+    let downgrades = 0;
+    const MAX_DOWNGRADES = 2;
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
       const body = buildNvidiaRequestBody(modelId, messages, {
@@ -361,7 +382,10 @@ export async function generateNvidiaText(
         if (finishReason && !SUCCESS_FINISH_REASONS.has(finishReason)) {
           throw new NvidiaRequestError("provider", response.status);
         }
-        if (!text) throw new NvidiaRequestError("provider", response.status);
+        // An empty visible answer after a successful finish usually means the
+        // reasoning trace consumed the output budget. Treat it like a
+        // truncation so the compact (thinking-off) retry can recover.
+        if (!text) throw new NvidiaRequestError("incomplete", response.status);
 
         const durationMs = Date.now() - startedAt;
         if (durationMs >= 30_000) {
@@ -389,9 +413,13 @@ export async function generateNvidiaText(
         const detail = await response.text().catch(() => "");
         const downgradeJson = jsonMode && isJsonModeRejection(detail);
         const downgradeTemplate = templateExtras && isTemplateRejection(detail);
-        if (downgradeJson || downgradeTemplate) {
+        if ((downgradeJson || downgradeTemplate) && downgrades < MAX_DOWNGRADES) {
+          downgrades += 1;
           if (downgradeTemplate) templateExtras = false;
           else jsonMode = false;
+          // A downgrade is not a provider failure: give the attempt back so
+          // transient-retry budget isn't spent on adapting the payload.
+          attempt -= 1;
           console.warn("NVIDIA NIM rejected a request option; retrying with a simpler payload", {
             modelId,
             dropped: downgradeTemplate ? "chat_template_kwargs" : "response_format",
@@ -406,9 +434,9 @@ export async function generateNvidiaText(
         throw new NvidiaRequestError("provider", response.status);
       }
 
-      await new Promise((resolve) =>
-        setTimeout(resolve, RETRY_DELAY_MS * 2 ** attempt)
-      );
+      if (!(await abortableSleep(RETRY_DELAY_MS * 2 ** attempt, controller.signal))) {
+        throw new NvidiaRequestError("timeout");
+      }
     }
 
     throw new NvidiaRequestError("provider");

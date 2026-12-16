@@ -30,6 +30,7 @@ alter table public.job_applications add column if not exists application_link te
 alter table public.hackathons add column if not exists application_link text;
 alter table public.hackathons add column if not exists project_link text;
 alter table public.track_items add column if not exists resource_url text;
+alter table public.track_phases add column if not exists updated_at timestamptz default now();
 
 -- Enforce the current value vocabulary for new writes without requiring a
 -- destructive cleanup of historical rows. NOT VALID constraints still check
@@ -95,6 +96,42 @@ begin
     alter table public.track_items add constraint track_items_resource_url_check
       check (resource_url is null or resource_url ~* '^https?://[^[:space:]]+$') not valid;
   end if;
+  if not exists (select 1 from pg_constraint where conname = 'tasks_status_check') then
+    alter table public.tasks add constraint tasks_status_check
+      check (status is null or status in ('To do','In progress','Done')) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'learning_tracks_status_check') then
+    alter table public.learning_tracks add constraint learning_tracks_status_check
+      check (status is null or status in ('In progress','Completed','On hold')) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'track_items_status_check') then
+    alter table public.track_items add constraint track_items_status_check
+      check (status is null or status in ('To do','In progress','Done')) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'dropdown_options_section_check') then
+    alter table public.dropdown_options add constraint dropdown_options_section_check
+      check (section in ('jobs','hackathons')) not valid;
+  end if;
+end
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.dropdown_options'::regclass
+      and contype = 'u'
+      and conkey = (
+        select array_agg(attnum order by attnum)
+        from pg_attribute
+        where attrelid = 'public.dropdown_options'::regclass
+          and attname in ('user_id','section','field_name','value')
+      )
+  ) then
+    alter table public.dropdown_options
+      add constraint dropdown_options_user_section_field_value_key
+      unique (user_id, section, field_name, value);
+  end if;
 end
 $$;
 
@@ -123,6 +160,7 @@ declare
   v_description text;
   v_resource_url text;
   v_target_date date;
+  v_estimated_minutes integer;
   v_phase_index integer;
   v_item_index integer;
   v_total_items integer := 0;
@@ -138,7 +176,7 @@ begin
     raise exception 'Invalid track date range' using errcode = '22023';
   end if;
   if p_phases is null or jsonb_typeof(p_phases) is distinct from 'array'
-     or jsonb_array_length(p_phases) < 1 or jsonb_array_length(p_phases) > 12 then
+     or jsonb_array_length(p_phases) < 1 or jsonb_array_length(p_phases) > 20 then
     raise exception 'Invalid track phase count' using errcode = '22023';
   end if;
 
@@ -155,11 +193,11 @@ begin
        or v_title is null or char_length(btrim(v_title)) < 1 or char_length(v_title) > 500
        or (v_description is not null and char_length(v_description) > 5000)
        or v_items is null or jsonb_typeof(v_items) is distinct from 'array'
-       or jsonb_array_length(v_items) < 1 or jsonb_array_length(v_items) > 16 then
+       or jsonb_array_length(v_items) < 1 or jsonb_array_length(v_items) > 24 then
       raise exception 'Invalid track phase' using errcode = '22023';
     end if;
     v_total_items := v_total_items + jsonb_array_length(v_items);
-    if v_total_items > 96 then raise exception 'Track contains too many steps' using errcode = '22023'; end if;
+    if v_total_items > 160 then raise exception 'Track contains too many steps' using errcode = '22023'; end if;
 
     insert into public.track_phases (track_id, user_id, position, title, description)
     values (v_track_id, v_user_id, v_phase_index, btrim(v_title), v_description)
@@ -171,11 +209,18 @@ begin
       v_description := nullif(v_item ->> 'description', '');
       v_resource_url := nullif(btrim(v_item ->> 'resource_url'), '');
       v_target_date := null;
+      v_estimated_minutes := null;
       if jsonb_typeof(v_item) is distinct from 'object'
          or v_title is null or char_length(btrim(v_title)) < 1 or char_length(v_title) > 500
          or (v_description is not null and char_length(v_description) > 5000)
          or (v_resource_url is not null and (char_length(v_resource_url) > 2000 or v_resource_url !~* '^https?://[^[:space:]]+$')) then
         raise exception 'Invalid track step' using errcode = '22023';
+      end if;
+      if nullif(v_item ->> 'estimated_minutes', '') is not null then
+        v_estimated_minutes := (v_item ->> 'estimated_minutes')::integer;
+        if v_estimated_minutes < 5 or v_estimated_minutes > 480 then
+          raise exception 'Invalid track step estimate' using errcode = '22023';
+        end if;
       end if;
       if nullif(v_item ->> 'target_date', '') is not null then
         v_target_date := (v_item ->> 'target_date')::date;
@@ -184,10 +229,10 @@ begin
         end if;
       end if;
       insert into public.track_items (
-        track_id, phase_id, user_id, position, title, description, resource_url, target_date, status
+        track_id, phase_id, user_id, position, title, description, resource_url, target_date, estimated_minutes, status
       ) values (
         v_track_id, v_phase_id, v_user_id, v_item_index, btrim(v_title), v_description,
-        v_resource_url, v_target_date, 'To do'
+        v_resource_url, v_target_date, v_estimated_minutes, 'To do'
       );
     end loop;
   end loop;
@@ -223,6 +268,11 @@ begin
   update public.track_items set target_date = target_date + v_delta, updated_at = now()
    where track_id = p_track_id and user_id = v_user_id and status <> 'Done' and target_date is not null;
   get diagnostics v_moved = row_count;
+  update public.learning_tracks
+     set start_date = start_date + v_delta,
+         end_date = case when end_date is not null then end_date + v_delta else null end,
+         updated_at = now()
+   where id = p_track_id and user_id = v_user_id;
   return query select v_moved, v_delta;
 end;
 $$;
@@ -232,7 +282,7 @@ returns table (track_id uuid)
 language plpgsql
 security invoker
 set search_path = ''
-as $$
+as $
 declare
   v_user_id uuid := auth.uid();
   v_track_id uuid;
@@ -254,7 +304,7 @@ begin
    where id = v_track_id and user_id = v_user_id and status <> 'On hold';
   return query select v_track_id;
 end;
-$$;
+$;
 
 create or replace function public.reorder_track_items(p_item_id uuid, p_direction text)
 returns table (moved boolean, track_id uuid)
@@ -333,6 +383,32 @@ begin
 end;
 $$;
 
+create or replace function public.next_track_item_position(p_phase_id uuid)
+returns integer
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_position integer;
+begin
+  if v_user_id is null then
+    raise exception 'Not authenticated' using errcode = '42501';
+  end if;
+  select coalesce(max(i.position), -1) + 1
+    into v_position
+    from public.track_items i
+   where i.phase_id = p_phase_id
+     and i.user_id = v_user_id;
+  return v_position;
+end;
+$$;
+
+grant execute on function public.next_track_item_position(uuid) to authenticated;
+revoke all on function public.next_track_item_position(uuid) from public, anon;
+
 grant execute on function public.create_learning_track(text, text, date, date, jsonb) to authenticated;
 grant execute on function public.reschedule_learning_track(uuid, date) to authenticated;
 grant execute on function public.set_track_item_status(uuid, text) to authenticated;
@@ -347,12 +423,28 @@ revoke all on function public.move_track_item_to_phase(uuid, uuid) from public, 
 do $$
 begin
   if not exists (
-    select 1 from pg_constraint where conname = 'learning_tracks_id_user_key'
+    select 1 from pg_constraint
+    where conrelid = 'public.learning_tracks'::regclass
+      and contype = 'u'
+      and conkey = (
+        select array_agg(attnum order by attnum)
+        from pg_attribute
+        where attrelid = 'public.learning_tracks'::regclass
+          and attname in ('id','user_id')
+      )
   ) then
     alter table public.learning_tracks add constraint learning_tracks_id_user_key unique (id, user_id);
   end if;
   if not exists (
-    select 1 from pg_constraint where conname = 'track_phases_id_track_user_key'
+    select 1 from pg_constraint
+    where conrelid = 'public.track_phases'::regclass
+      and contype = 'u'
+      and conkey = (
+        select array_agg(attnum order by attnum)
+        from pg_attribute
+        where attrelid = 'public.track_phases'::regclass
+          and attname in ('id','track_id','user_id')
+      )
   ) then
     alter table public.track_phases add constraint track_phases_id_track_user_key unique (id, track_id, user_id);
   end if;
@@ -389,8 +481,8 @@ create table if not exists public.learning_plan_usage (
   unique (user_id, usage_date)
 );
 
-create unique index if not exists idx_learning_plan_usage_user_date
-  on public.learning_plan_usage(user_id, usage_date);
+-- The table's inline `unique (user_id, usage_date)` already provides the
+-- constraint and its backing index; no extra unique index is needed.
 
 create or replace function public.consume_learning_plan_quota()
 returns table (
@@ -473,10 +565,25 @@ as $$
    where caller.user_id is not null;
 $$;
 
+create or replace function public.refund_learning_plan_quota()
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.learning_plan_usage
+     set used = greatest(0, used - 1),
+         updated_at = now()
+   where user_id = auth.uid()
+     and usage_date = (now() at time zone 'UTC')::date;
+$$;
+
 grant execute on function public.consume_learning_plan_quota() to authenticated;
 revoke all on function public.consume_learning_plan_quota() from public, anon;
 grant execute on function public.get_learning_plan_quota() to authenticated;
 revoke all on function public.get_learning_plan_quota() from public, anon;
+grant execute on function public.refund_learning_plan_quota() to authenticated;
+revoke all on function public.refund_learning_plan_quota() from public, anon;
 
 -- This popup was retired and has no remaining application consumer.
 drop table if exists public.calendar_feedback;
@@ -596,6 +703,7 @@ as $$
 declare
   v_uid uuid := auth.uid();
   v_email text;
+  v_provider text;
   v_base text;
   v_candidate text;
 begin
@@ -603,11 +711,18 @@ begin
     return null;
   end if;
 
+  select u.email, coalesce(u.raw_app_meta_data ->> 'provider', '')
+    into v_email, v_provider
+    from auth.users u where u.id = v_uid;
+
+  if v_provider <> 'google' then
+    raise exception 'Only Google sign-in is supported' using errcode = '42501';
+  end if;
+
   if exists (select 1 from public.profiles p where p.id = v_uid) then
     return null;
   end if;
 
-  select u.email into v_email from auth.users u where u.id = v_uid;
   if v_email is null then
     return null;
   end if;
@@ -619,17 +734,11 @@ begin
   end if;
 
   v_candidate := v_base;
-  begin
-    insert into public.profiles (id, username, email_internal, auth_provider)
-    values (v_uid, v_candidate, v_email, 'google');
-    return v_candidate;
-  exception when unique_violation then
-    null;
-  end;
-
-  v_candidate := v_base || floor(random() * 9000 + 1000)::int::text;
   insert into public.profiles (id, username, email_internal, auth_provider)
-  values (v_uid, v_candidate, v_email, 'google');
+  values (v_uid, v_candidate, v_email, 'google')
+  on conflict (id) do nothing;
+
+  select p.username into v_candidate from public.profiles p where p.id = v_uid;
   return v_candidate;
 end;
 $$;
@@ -650,7 +759,8 @@ begin
      or char_length(p_username) < 2
      or char_length(p_username) > 30
      or btrim(p_username) <> p_username
-     or p_username ~ '[[:cntrl:]]' then
+     or p_username ~ '[[:cntrl:]]'
+     or p_username ~ '^[[:space:][:punct:]]' then
     raise exception 'Invalid profile username' using errcode = '22023';
   end if;
 
@@ -775,7 +885,7 @@ grant update (username, preferences) on public.profiles to authenticated;
 
 revoke all on public.dropdown_options, public.job_applications, public.hackathons,
   public.tasks, public.notes, public.learning_tracks, public.track_phases,
-  public.track_items, public.learning_plan_usage from anon;
+  public.track_items, public.learning_plan_usage from anon, authenticated;
 grant select, insert, update, delete on public.dropdown_options to authenticated;
 grant select, insert, update, delete on public.job_applications to authenticated;
 grant select, insert, update, delete on public.hackathons to authenticated;

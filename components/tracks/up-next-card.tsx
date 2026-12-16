@@ -4,8 +4,9 @@ import * as React from "react";
 import { motion } from "framer-motion";
 import { Check, ExternalLink, PartyPopper } from "lucide-react";
 import { CountdownPill, countdownShowsDate } from "@/components/shared/countdown-pill";
-import { LoadingBar } from "@/components/shared/loading-bar";
+import { Spinner } from "@/components/shared/spinner";
 import { daysUntil, formatShortDate, relativeDays } from "@/lib/dates";
+import { formatMinutes } from "@/lib/track-plan";
 import { haptics } from "@/lib/haptics";
 import type { TrackItem, TrackPhase } from "@/lib/types";
 import { cn, safeHttpUrl } from "@/lib/utils";
@@ -115,6 +116,11 @@ function UpNextBody({
               </span>
             </>
           )}
+          {item.estimated_minutes ? (
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-2xs tabular-nums text-muted-foreground">
+              ~{formatMinutes(item.estimated_minutes)}
+            </span>
+          ) : null}
         </div>
       )}
 
@@ -158,7 +164,7 @@ function UpNextBody({
           className="glass-btn-base glass-btn-primary h-11 flex-1 gap-2 rounded-field px-4 text-sm font-semibold disabled:opacity-70"
         >
           {busy ? (
-            <LoadingBar className="h-1 w-10" />
+            <Spinner />
           ) : (
             <Check className="h-4 w-4" strokeWidth={3} />
           )}

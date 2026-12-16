@@ -49,7 +49,7 @@ test("NVIDIA NIM text client rejects a length-truncated answer instead of return
     assert.equal(init.headers.Authorization, "Bearer test-key");
     const body = JSON.parse(init.body);
     assert.equal(body.model, "nvidia/nemotron-3-ultra-550b-a55b");
-    assert.equal(body.max_tokens, 16384);
+    assert.equal(body.max_tokens, 32768);
     assert.equal(body.temperature, 1.0);
     assert.equal(body.top_p, 0.95);
     // The reasoning trace is on: Nemotron 3 reasons before it answers and
@@ -551,7 +551,7 @@ test("the request body carries the Nemotron chat template flag", () => {
     enable_thinking: true,
   });
   assert.equal(body.stream, false);
-  assert.equal(body.max_tokens, 16384);
+  assert.equal(body.max_tokens, 32768);
   assert.equal(body.temperature, 1.0);
   assert.equal(body.top_p, 0.95);
   assert.deepEqual(body.response_format, { type: "json_object" });

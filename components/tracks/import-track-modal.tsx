@@ -7,30 +7,37 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  ClipboardPaste,
   Sparkles,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { FormSheet } from "@/components/shared/form-sheet";
-import { LoadingBar } from "@/components/shared/loading-bar";
+import { Spinner } from "@/components/shared/spinner";
 import { PlanGenerationLoader } from "@/components/tracks/plan-generation-loader";
 import { inputClass } from "@/components/tracks/fields";
 import { useMotionPreferences } from "@/components/shared/motion-provider";
 import { beginNav } from "@/components/shell/nav-loader";
 import {
+  convertPastedTrack,
   getLearningPlanQuota,
   importTrack,
 } from "@/lib/actions/tracks";
 import type { LearningPlanInput, ParsedTrack } from "@/lib/tracks/contract";
 import { LEARNING_PLAN_LIMITS } from "@/lib/tracks/limits";
 import { haptics } from "@/lib/haptics";
+import { diffDaysISO, isValidDateOnly, todayISO } from "@/lib/dates";
 import { blurIn, blurInTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useLearningPlanBackground } from "@/components/tracks/learning-plan-background";
 
 const DEFAULT_QUOTA_LIMIT = 5;
 
-const STEPS = ["Details", "Generate", "Review"] as const;
+type CreateMode = "ai" | "paste" | null;
+type StepKey = "mode" | "details" | "generating" | "review";
+
+const AI_STEPS = ["Details", "Generate", "Review"] as const;
+const PASTE_STEPS = ["Your plan", "Review"] as const;
 
 type LearningPlanQuotaResult = {
   used?: number;
@@ -52,13 +59,33 @@ type FieldErrors = {
   specs?: string;
   timeframe?: string;
   dates?: string;
+  plan?: string;
+  pasteTimeframe?: string;
+  pasteDates?: string;
 };
 
-function todayISO(): string {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${m}-${day}`;
+function shiftTrackDates(track: ParsedTrack, delta: number): ParsedTrack {
+  if (delta === 0) return track;
+  return {
+    ...track,
+    phases: track.phases.map((phase) => ({
+      ...phase,
+      items: phase.items.map((item) => {
+        if (typeof item.offset_days === "number" && item.offset_days !== null) {
+          return { ...item, offset_days: item.offset_days + delta };
+        }
+        if (item.absolute_date) {
+          const shifted = new Date(`${item.absolute_date}T00:00:00`);
+          shifted.setDate(shifted.getDate() + delta);
+          const y = shifted.getFullYear();
+          const m = String(shifted.getMonth() + 1).padStart(2, "0");
+          const d = String(shifted.getDate()).padStart(2, "0");
+          return { ...item, absolute_date: `${y}-${m}-${d}` };
+        }
+        return item;
+      }),
+    })),
+  };
 }
 
 function formatResetDate(value?: string | null): string | null {
@@ -145,6 +172,7 @@ export function ImportTrackModal({  open,
   const router = useRouter();
   const reduceMotion = useMotionPreferences();
   const { start, claimReady, continueInBackground, clear: clearBackgroundJob } = useLearningPlanBackground();
+  const [mode, setMode] = React.useState<CreateMode>(null);
   const [step, setStep] = React.useState(0);
   const [track, setTrack] = React.useState<ParsedTrack | null>(null);
   const [topic, setTopic] = React.useState("");
@@ -152,7 +180,12 @@ export function ImportTrackModal({  open,
   const [timeframe, setTimeframe] = React.useState("");
   const [startDate, setStartDate] = React.useState(() => todayISO());
   const [endDate, setEndDate] = React.useState("");
+  const [pastePlan, setPastePlan] = React.useState("");
+  const [pasteTimeframe, setPasteTimeframe] = React.useState("");
+  const [pasteStartDate, setPasteStartDate] = React.useState(() => todayISO());
+  const [pasteEndDate, setPasteEndDate] = React.useState("");
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
+  const [pasteErrors, setPasteErrors] = React.useState<FieldErrors>({});
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [quota, setQuota] = React.useState<QuotaState | null>(null);
   const [quotaLoading, setQuotaLoading] = React.useState(false);
@@ -160,6 +193,7 @@ export function ImportTrackModal({  open,
   const [generating, setGenerating] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const generationRequest = React.useRef(0);
+  const startTouchedRef = React.useRef(false);
 
   React.useEffect(() => {
     if (!open || !resumeReady) return;
@@ -169,16 +203,27 @@ export function ImportTrackModal({  open,
     setTopic(readyJob.input.topic);
     setSpecs(readyJob.input.specs);
     setTimeframe(readyJob.input.timeframe);
+    startTouchedRef.current = true;
     setStartDate(readyJob.input.startDate);
     setEndDate(readyJob.input.endDate ?? "");
+    setMode("ai");
     setTrack(readyJob.track);
     setStep(2);
     setGenerating(false);
     setErrorMessage(null);
   }, [claimReady, open, resumeReady]);
 
+  // Keep the start date from going stale when the modal is left mounted
+  // across midnight. Only refresh the default while the user hasn't edited it.
+  React.useEffect(() => {
+    if (!open) return;
+    if (!startTouchedRef.current) setStartDate(todayISO());
+  }, [open]);
+
   const reset = React.useCallback(() => {
     generationRequest.current += 1;
+    startTouchedRef.current = false;
+    setMode(null);
     setStep(0);
     setTrack(null);
     setTopic("");
@@ -186,7 +231,12 @@ export function ImportTrackModal({  open,
     setTimeframe("");
     setStartDate(todayISO());
     setEndDate("");
+    setPastePlan("");
+    setPasteTimeframe("");
+    setPasteStartDate(todayISO());
+    setPasteEndDate("");
     setFieldErrors({});
+    setPasteErrors({});
     setErrorMessage(null);
     setQuota(null);
     setQuotaLoading(false);
@@ -198,9 +248,6 @@ export function ImportTrackModal({  open,
   const close = React.useCallback(() => {
     if (generating) {
       continueInBackground();
-      toast.success("Your plan is continuing in the background", {
-        description: "We’ll let you know here when it’s ready.",
-      });
     } else {
       clearBackgroundJob();
     }
@@ -293,6 +340,13 @@ export function ImportTrackModal({  open,
   };
 
   const setStartDateValue = (value: string) => {
+    startTouchedRef.current = true;
+    if (track && startDate && value && value !== startDate && isValidDateOnly(value)) {
+      // Re-anchor generated dates to the edited start date so the plan stays
+      // inside the window the user picks on the review step.
+      const delta = diffDaysISO(startDate, value);
+      setTrack((current) => (current ? shiftTrackDates(current, delta) : current));
+    }
     setStartDate(value);
     setFieldErrors((current) => ({ ...current, dates: undefined }));
     setErrorMessage(null);
@@ -428,8 +482,11 @@ export function ImportTrackModal({  open,
     try {
       const result = await importTrack(track, startDate, endDate || null);
       if (result.error || !result.trackId) {
+        // result.error is already user-facing (e.g. "Some steps fall outside the
+        // selected date range.") — keep it instead of a generic save failure.
         showActionError(
-          actionMessage(undefined, "We couldn’t save this learning track. Please try again.")
+          result.error ??
+            actionMessage(undefined, "We couldn’t save this learning track. Please try again.")
         );
         void refreshQuota();
         return;
@@ -448,11 +505,122 @@ export function ImportTrackModal({  open,
     }
   };
 
+  const validatePaste = (): boolean => {
+    const nextErrors: FieldErrors = {};
+    const trimmedPlan = pastePlan.trim();
+    const trimmedTimeframe = pasteTimeframe.trim();
+
+    if (!trimmedPlan) {
+      nextErrors.plan = "Paste your plan first.";
+    } else if (trimmedPlan.length > LEARNING_PLAN_LIMITS.plan) {
+      nextErrors.plan = `The plan is over the ${LEARNING_PLAN_LIMITS.plan.toLocaleString()} character limit.`;
+    }
+    if (trimmedTimeframe.length > LEARNING_PLAN_LIMITS.timeframe) {
+      nextErrors.pasteTimeframe = `Keep the time frame under ${LEARNING_PLAN_LIMITS.timeframe.toLocaleString()} characters.`;
+    }
+    if (!pasteStartDate) {
+      nextErrors.pasteDates = "Choose a start date.";
+    } else if (pasteEndDate && pasteEndDate < pasteStartDate) {
+      nextErrors.pasteDates = "End date must be on or after the start date.";
+    }
+
+    setPasteErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      haptics.error();
+      toast.error(
+        nextErrors.plan ??
+          nextErrors.pasteTimeframe ??
+          nextErrors.pasteDates ??
+          "Check the required fields."
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const handleConvertPasted = async () => {
+    if (generating || !validatePaste()) return;
+
+    if (quota?.remaining === 0) {
+      const resetLabel = formatResetDate(quota.resetDate);
+      const message = resetLabel
+        ? `You’ve used today’s 5 AI plans. Your quota resets ${resetLabel}.`
+        : "You’ve used today’s 5 AI plans. Try again after the quota resets.";
+      showActionError(message);
+      haptics.warning();
+      return;
+    }
+
+    const requestId = generationRequest.current + 1;
+    generationRequest.current = requestId;
+    setErrorMessage(null);
+    setTrack(null);
+    setGenerating(true);
+    setStep(1);
+    haptics.impact();
+
+    try {
+      const result = await convertPastedTrack({
+        plan: pastePlan.trim(),
+        timeframe: pasteTimeframe.trim(),
+        startDate: pasteStartDate,
+        endDate: pasteEndDate || null,
+      });
+
+      if (generationRequest.current !== requestId) return;
+
+      const hasQuotaUpdate = typeof result.remaining === "number" || result.resetDate !== undefined;
+      if (hasQuotaUpdate) {
+        mergeQuota({ remaining: result.remaining, resetDate: result.resetDate });
+      }
+
+      if (result.error || !result.track) {
+        const message = actionMessage(
+          result.code,
+          "We couldn’t format your plan. Please try again."
+        );
+        setStep(0);
+        showActionError(message);
+        if (!hasQuotaUpdate) void refreshQuota();
+        return;
+      }
+
+      startTouchedRef.current = true;
+      setStartDate(pasteStartDate);
+      setEndDate(pasteEndDate);
+      setTopic("Pasted plan");
+      setSpecs(pastePlan.trim());
+      setTimeframe(pasteTimeframe.trim());
+      setTrack(result.track);
+      setStep(2);
+      haptics.success();
+    } catch {
+      if (generationRequest.current !== requestId) return;
+      setStep(0);
+      showActionError("The AI planner is unavailable right now. Please try again in a moment.");
+      void refreshQuota();
+    } finally {
+      if (generationRequest.current === requestId) setGenerating(false);
+    }
+  };
+
+  const chooseMode = (nextMode: Exclude<CreateMode, null>) => {
+    haptics.selection();
+    setMode(nextMode);
+    setErrorMessage(null);
+    setStep(0);
+  };
+
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (step === 0) void handleGenerate();
+    if (mode === null) return;
+    if (mode === "ai" && step === 0) void handleGenerate();
+    if (mode === "paste" && step === 0) void handleConvertPasted();
     if (step === 2) void handleSave();
   };
+
+  const currentSteps = mode === "paste" ? PASTE_STEPS : AI_STEPS;
+  const stepperIndex = mode === "paste" ? (step === 0 ? 0 : 1) : step;
 
   const totalItems = track?.phases.reduce((count, phase) => count + phase.items.length, 0) ?? 0;
   const stepMotion = reduceMotion
@@ -467,52 +635,90 @@ export function ImportTrackModal({  open,
       headerRight={<QuotaHeader quota={quota} loading={quotaLoading} error={quotaError} />}
     >
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="flex items-center gap-1.5" aria-label="Learning plan steps">
-          {STEPS.map((label, index) => {
-            const canReturn = index === 0 && index < step && !generating;
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={() => canReturn && goTo(index)}
-                disabled={!canReturn}
-                aria-current={index === step ? "step" : undefined}
-                className={cn(
-                  "flex min-h-9 items-center gap-1.5 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors",
-                  index === step
-                    ? "border border-white/25 bg-white/12 text-foreground"
-                    : index < step
-                      ? "border border-transparent text-foreground/80"
-                      : "border border-transparent text-muted-foreground",
-                  canReturn && "hover:bg-white/5"
-                )}
-              >
-                <span
+        {mode !== null && (
+          <div className="flex items-center gap-1.5" aria-label="Learning plan steps">
+            {currentSteps.map((label, index) => {
+              const active = index === stepperIndex;
+              const complete = index < stepperIndex;
+              const canReturn = index === 0 && index < stepperIndex && !generating;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => canReturn && goTo(0)}
+                  disabled={!canReturn}
+                  aria-current={active ? "step" : undefined}
                   className={cn(
-                    "flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums",
-                    index < step
-                      ? "bg-success text-black"
-                      : index === step
-                        ? "bg-white text-black"
-                        : "bg-white/10 text-muted-foreground"
+                    "flex min-h-9 items-center gap-1.5 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors",
+                    active
+                      ? "border border-white/25 bg-white/12 text-foreground"
+                      : complete
+                        ? "border border-transparent text-foreground/80"
+                        : "border border-transparent text-muted-foreground",
+                    canReturn && "hover:bg-white/5"
                   )}
                 >
-                  {index < step ? <Check className="h-2.5 w-2.5" /> : index + 1}
-                </span>
-                {label}
-              </button>
-            );
-          })}
-        </div>
+                  <span
+                    className={cn(
+                      "flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums",
+                      complete
+                        ? "bg-success text-black"
+                        : active
+                          ? "bg-white text-black"
+                          : "bg-white/10 text-muted-foreground"
+                    )}
+                  >
+                    {complete ? <Check className="h-2.5 w-2.5" /> : index + 1}
+                  </span>
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <AnimatePresence mode="wait" initial={false}>
-          {step === 0 && (
-            <motion.div key="details" {...stepMotion} className="space-y-4">
+          {mode === null && (
+            <motion.div key="mode" {...stepMotion} className="space-y-4">
               <div className="space-y-1.5">
-                <h3 className="text-sm font-semibold text-foreground">1 · Tell us what you want to learn</h3>
+                <h3 className="text-sm font-semibold text-foreground">1 · How do you want to start?</h3>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Give Traqen a direction and its in-app AI planner will turn it into a paced, actionable track.
+                  Let Traqen design a plan for you, or paste a plan you already have and let AI format it into a track.
                 </p>
+              </div>
+              <div className="grid gap-3">
+                <ModeCard
+                  icon={<Sparkles className="h-4 w-4" />}
+                  title="AI-assisted plan"
+                  description="Tell us what you want to learn and Traqen builds a full, paced course with instructions for every step."
+                  onClick={() => chooseMode("ai")}
+                />
+                <ModeCard
+                  icon={<ClipboardPaste className="h-4 w-4" />}
+                  title="I have a plan"
+                  description="Paste your notes, syllabus or outline. AI formats it into a track, keeping your structure and wording."
+                  onClick={() => chooseMode("paste")}
+                />
+              </div>
+            </motion.div>
+          )}
+
+          {mode === "ai" && step === 0 && (
+            <motion.div key="details" {...stepMotion} className="space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1.5">
+                  <h3 className="text-sm font-semibold text-foreground">1 · Tell us what you want to learn</h3>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Give Traqen a direction and its in-app AI planner will turn it into a paced, actionable track.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setMode(null); setErrorMessage(null); }}
+                  className="focus-ring shrink-0 rounded-field px-2 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Change mode
+                </button>
               </div>
 
               <div className="space-y-3">
@@ -665,11 +871,160 @@ export function ImportTrackModal({  open,
             </motion.div>
           )}
 
+          {mode === "paste" && step === 0 && (
+            <motion.div key="paste" {...stepMotion} className="space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1.5">
+                  <h3 className="text-sm font-semibold text-foreground">1 · Paste your plan</h3>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Paste notes, a syllabus or an outline. AI formats it into a track, keeping your phases, steps and wording.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setMode(null); setErrorMessage(null); }}
+                  className="focus-ring shrink-0 rounded-field px-2 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Change mode
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label htmlFor="trk-paste-plan" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Your plan <span className="text-danger">*</span>
+                  </label>
+                  <textarea
+                    id="trk-paste-plan"
+                    value={pastePlan}
+                    onChange={(event) => {
+                      setPastePlan(event.target.value);
+                      setPasteErrors((current) => ({ ...current, plan: undefined }));
+                      setErrorMessage(null);
+                    }}
+                    maxLength={LEARNING_PLAN_LIMITS.plan}
+                    placeholder="Paste your syllabus, course outline, notes or study plan here…"
+                    rows={8}
+                    className={cn(
+                      inputClass,
+                      "resize-y leading-relaxed",
+                      pasteErrors.plan && "border-danger/70"
+                    )}
+                    aria-invalid={Boolean(pasteErrors.plan)}
+                    aria-describedby="trk-paste-count"
+                  />
+                  <p
+                    id="trk-paste-count"
+                    className={cn(
+                      "mt-1 text-right font-mono text-2xs tabular-nums",
+                      pastePlan.length >= LEARNING_PLAN_LIMITS.plan
+                        ? "text-warning"
+                        : "text-muted-foreground/70"
+                    )}
+                  >
+                    {pastePlan.length.toLocaleString()} /{" "}
+                    {LEARNING_PLAN_LIMITS.plan.toLocaleString()}
+                  </p>
+                  {pasteErrors.plan && (
+                    <p className="mt-1 text-2xs text-danger">{pasteErrors.plan}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="trk-paste-time" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Time frame <span className="font-normal text-muted-foreground/60">(optional)</span>
+                  </label>
+                  <input
+                    id="trk-paste-time"
+                    value={pasteTimeframe}
+                    onChange={(event) => {
+                      setPasteTimeframe(event.target.value);
+                      setPasteErrors((current) => ({ ...current, pasteTimeframe: undefined }));
+                      setErrorMessage(null);
+                    }}
+                    maxLength={LEARNING_PLAN_LIMITS.timeframe}
+                    placeholder="e.g. 6 weeks, 3 months, or exam-ready"
+                    className={cn(inputClass, pasteErrors.pasteTimeframe && "border-danger/70")}
+                    aria-invalid={Boolean(pasteErrors.pasteTimeframe)}
+                    autoComplete="off"
+                  />
+                  {pasteErrors.pasteTimeframe && (
+                    <p className="mt-1 text-2xs text-danger">{pasteErrors.pasteTimeframe}</p>
+                  )}
+                </div>
+
+                <fieldset>
+                  <legend className="mb-1 block text-xs font-medium text-muted-foreground">Plan date range</legend>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="paste-start" className="mb-1 block text-2xs text-muted-foreground/80">
+                        Start date <span className="text-danger">*</span>
+                      </label>
+                      <div className="relative">
+                        <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <input
+                          id="paste-start"
+                          type="date"
+                          value={pasteStartDate}
+                          onChange={(event) => {
+                            setPasteStartDate(event.target.value);
+                            setPasteErrors((current) => ({ ...current, pasteDates: undefined }));
+                          }}
+                          className="glass-input h-10 w-full rounded-field px-3 pl-9 text-sm text-foreground [color-scheme:dark]"
+                          aria-invalid={Boolean(pasteErrors.pasteDates)}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="paste-end" className="mb-1 block text-2xs text-muted-foreground/80">
+                        End date <span className="font-normal text-muted-foreground/60">(optional)</span>
+                      </label>
+                      <div className="relative">
+                        <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <input
+                          id="paste-end"
+                          type="date"
+                          value={pasteEndDate}
+                          min={pasteStartDate || undefined}
+                          onChange={(event) => {
+                            setPasteEndDate(event.target.value);
+                            setPasteErrors((current) => ({ ...current, pasteDates: undefined }));
+                          }}
+                          className="glass-input h-10 w-full rounded-field px-3 pl-9 text-sm text-foreground [color-scheme:dark]"
+                          aria-invalid={Boolean(pasteErrors.pasteDates)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  {pasteErrors.pasteDates && (
+                    <p className="mt-1 text-2xs text-danger">{pasteErrors.pasteDates}</p>
+                  )}
+                </fieldset>
+              </div>
+
+              {errorMessage && <InlineError message={errorMessage} />}
+
+              <motion.button
+                whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                type="submit"
+                disabled={generating || quota?.remaining === 0}
+                className="glass-btn-base glass-btn-primary h-11 w-full gap-2 rounded-field text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Sparkles className="h-4 w-4" />
+                {quota?.remaining === 0 ? "Daily quota reached" : "Format my plan"}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </motion.button>
+              <p className="text-center text-2xs text-muted-foreground/60">
+                Uses 1 of your daily AI plan slots.
+              </p>
+            </motion.div>
+          )}
+
           {step === 1 && (
             <motion.div key="generating" {...stepMotion}>
               <PlanGenerationLoader
-                topic={topic}
-                onContinueInBackground={close}
+                topic={mode === "paste" ? "your pasted plan" : topic}
+                onContinueInBackground={mode === "ai" ? close : undefined}
               />
             </motion.div>
           )}
@@ -677,7 +1032,9 @@ export function ImportTrackModal({  open,
           {step === 2 && track && (
             <motion.div key="review" {...stepMotion} className="space-y-4">
               <div className="space-y-1.5">
-                <h3 className="text-sm font-semibold text-foreground">3 · Review and save</h3>
+                <h3 className="text-sm font-semibold text-foreground">
+                  {mode === "paste" ? "2" : "3"} · Review and save
+                </h3>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   Your plan is ready. Review the milestones, confirm the date range, and start tracking.
                 </p>
@@ -775,7 +1132,7 @@ export function ImportTrackModal({  open,
                   disabled={saving}
                   className="glass-btn-base glass-btn-primary h-10 gap-2 rounded-field px-5 text-sm disabled:opacity-60"
                 >
-                  {saving ? <LoadingBar className="h-1 w-10" /> : <Check className="h-4 w-4" />}
+                  {saving ? <Spinner /> : <Check className="h-4 w-4" />}
                   {saving ? "Saving…" : "Start tracking"}
                 </motion.button>
               </div>
@@ -784,6 +1141,38 @@ export function ImportTrackModal({  open,
         </AnimatePresence>
       </form>
     </FormSheet>
+  );
+}
+
+function ModeCard({
+  icon,
+  title,
+  description,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  onClick: () => void;
+}) {
+  return (
+    <motion.button
+      whileTap={{ scale: 0.98 }}
+      type="button"
+      onClick={onClick}
+      className="focus-ring glass-btn-base flex w-full items-start gap-3 rounded-card border border-white/12 bg-white/[0.04] p-4 text-left transition-colors hover:bg-white/[0.07]"
+    >
+      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-field bg-white/8 text-foreground">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-foreground">{title}</span>
+        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+          {description}
+        </span>
+      </span>
+      <ArrowRight className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+    </motion.button>
   );
 }
 

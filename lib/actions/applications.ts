@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { safeActionError } from "@/lib/action-errors";
+import { isValidDateOnly } from "@/lib/dates";
 import { HACKATHON_STATUSES, JOB_STATUSES, PRIORITIES } from "@/lib/types";
 
 type ActionResult = { error?: string };
@@ -19,25 +20,37 @@ const idSchema = z.string().uuid();
 
 const optionalText = () =>
   z.preprocess(
-    (value) => (value === "" ? undefined : value),
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.string().max(5000).optional()
   );
 const optionalDate = () =>
   z.preprocess(
     (value) => (value === "" ? undefined : value),
-    z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()
+    z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine(isValidDateOnly, "Expected a real calendar date")
+      .optional()
   );
 const optionalUrl = () =>
   z.preprocess(
     (value) => (value === "" ? undefined : value),
-    z.string().url().refine((value) => {
-      try {
-        const protocol = new URL(value).protocol;
-        return protocol === "https:" || protocol === "http:";
-      } catch {
-        return false;
-      }
-    }, "Enter an http(s) URL").optional()
+    z
+      .string()
+      .url()
+      .refine((value) => {
+        try {
+          const url = new URL(value.trim());
+          return (
+            (url.protocol === "https:" || url.protocol === "http:") &&
+            /^https?:\/\/[^\s]+$/i.test(value.trim())
+          );
+        } catch {
+          return false;
+        }
+      }, "Enter an http(s) URL")
+      .transform((value) => value.trim())
+      .optional()
   );
 
 const jobSchema = z.object({
@@ -63,7 +76,10 @@ const hackathonSchema = z.object({
   application_link: optionalUrl(), project_link: optionalUrl(),
 });
 
-/** Empty strings from the form become nulls for Postgres. */
+/** Empty strings/undefined from the form become nulls for Postgres.
+ *  Undefined keys are kept as explicit `null`, because supabase-js drops
+ *  `undefined` from the JSON body — which would silently skip clearing a
+ *  column the user emptied. */
 function normalize(values: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(values)) {
@@ -71,8 +87,10 @@ function normalize(values: Record<string, unknown>): Record<string, unknown> {
       out[key] = value === "" || value == null ? null : Number(value);
     } else if ((DATE_FIELDS as readonly string[]).includes(key)) {
       out[key] = value || null;
+    } else if (typeof value === "string" && value.trim() === "") {
+      out[key] = null;
     } else {
-      out[key] = typeof value === "string" && value.trim() === "" ? null : value;
+      out[key] = value === undefined ? null : value;
     }
   }
   return out;
@@ -256,11 +274,12 @@ export async function addDropdownOption(
   if (!parsedValue.success) return { error: "Enter a value under 200 characters." };
   const trimmed = parsedValue.data;
 
-  const allowedFields = new Set([
-    "role_type", "location_mode", "source", "type", "purpose", "theme_track", "mode",
-  ]);
+  const allowedFieldsBySection: Record<"jobs" | "hackathons", Set<string>> = {
+    jobs: new Set(["role_type", "location_mode", "source"]),
+    hackathons: new Set(["type", "purpose", "theme_track", "mode", "source"]),
+  };
   if (section !== "jobs" && section !== "hackathons") return { error: "Invalid dropdown section." };
-  if (!allowedFields.has(fieldName)) return { error: "Invalid dropdown field." };
+  if (!allowedFieldsBySection[section].has(fieldName)) return { error: "Invalid dropdown field." };
 
   const { error } = await supabase.from("dropdown_options").insert({
     user_id: user.id,

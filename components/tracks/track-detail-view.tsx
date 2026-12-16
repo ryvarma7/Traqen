@@ -24,7 +24,8 @@ import {
 import { formatShortDate, relativeDays } from "@/lib/dates";
 import { haptics } from "@/lib/haptics";
 import { useIsMobile } from "@/lib/hooks";
-import { buildPhaseProgress, nextDueItem, paceOf, upNextItem } from "@/lib/track-plan";
+import { buildPhaseProgress, estimateMinutes, formatMinutes, nextDueItem, overdueItems, paceOf, todayItems, upNextItem } from "@/lib/track-plan";
+import { todayISO } from "@/lib/dates";
 import type { LearningTrack, TrackItem, TrackPhase } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -90,14 +91,33 @@ function TrackDetail({
   // A change made elsewhere — an edit in a sheet, say — comes back as new
   // props. The local copies are re-synced from them, but never while a write
   // is in flight, so an optimistic update is never overwritten by a
-  // response that predates it.
+  // response that predates it. When the last write finishes, a pending prop
+  // update is applied on the next render (see busyIds below).
   const busyRef = React.useRef(busyIds);
   busyRef.current = busyIds;
+  const localItemsRef = React.useRef(localItems);
+  localItemsRef.current = localItems;
+  const pendingPropsRef = React.useRef({ items, phases, track });
+  const hasPendingPropsRef = React.useRef(false);
   React.useEffect(() => {
-    if (busyRef.current.size > 0) return;
+    pendingPropsRef.current = { items, phases, track };
+    if (busyRef.current.size > 0) {
+      hasPendingPropsRef.current = true;
+      return;
+    }
     setLocalItems(items);
     setLocalPhases(phases);
-  }, [items, phases]);
+    setLocalTrack(track);
+  }, [items, phases, track]);
+  React.useEffect(() => {
+    if (busyIds.size > 0 || !hasPendingPropsRef.current) return;
+    // Apply a prop update that arrived while a write was in flight.
+    hasPendingPropsRef.current = false;
+    const pending = pendingPropsRef.current;
+    setLocalItems(pending.items);
+    setLocalPhases(pending.phases);
+    setLocalTrack(pending.track);
+  }, [busyIds]);
 
   // Everything below is derived, never stored — the header, the stepper, the
   // "up next" card and the phase list all read from the same two arrays, so
@@ -111,6 +131,10 @@ function TrackDetail({
     progress.find((p) => p.items.some((i) => i.id === next?.id)) ?? null;
   const pace = React.useMemo(() => paceOf(localItems), [localItems]);
   const nextDue = React.useMemo(() => nextDueItem(localItems), [localItems]);
+  const today = React.useMemo(() => todayISO(), []);
+  const todaySteps = React.useMemo(() => todayItems(localItems, today), [localItems, today]);
+  const overdue = React.useMemo(() => overdueItems(localItems, today), [localItems, today]);
+  const todayEstimate = React.useMemo(() => estimateMinutes(todaySteps), [todaySteps]);
 
   const done = localItems.filter((i) => i.status === "Done").length;
   const total = localItems.length;
@@ -145,14 +169,18 @@ function TrackDetail({
   // one screen.
   const phaseNamedBelow = isMobile || selectedId === nextPhase?.phase.id;
 
-  // The mobile accordion always tracks the derived current phase ("only the
-  // current phase is expanded"). The desktop pane follows the plan forward as
-  // phases get finished — otherwise finishing phase 1 left the pane below
-  // "Mark done" still showing the now-complete phase 1 — but a deliberate
-  // focus on a phase that still has work open is left alone.
+  // The mobile accordion tracks the derived current phase, but only when the
+  // current phase actually changes — not on every progress recomputation, or
+  // a phase the user just collapsed would spring open after a single toggle.
+  // The desktop pane follows the plan forward as phases get finished, but a
+  // deliberate focus on a phase that still has work open is left alone.
+  const lastCurrentPhaseRef = React.useRef<string | null>(currentPhaseId);
   React.useEffect(() => {
     if (!currentPhaseId) return;
-    setOpenPhaseId(currentPhaseId);
+    if (lastCurrentPhaseRef.current !== currentPhaseId) {
+      lastCurrentPhaseRef.current = currentPhaseId;
+      setOpenPhaseId(currentPhaseId);
+    }
     setSelectedId((prev) => {
       if (prev === null) return currentPhaseId;
       const shown = progress.find((p) => p.phase.id === prev);
@@ -178,24 +206,39 @@ function TrackDetail({
    *  mis-tap; the phase list below folds the step into its count of
    *  completed steps. */
   const toggleItem = async (item: TrackItem) => {
-    if (busyIds.has(item.id)) return;
-    const nextStatus: TrackItem["status"] = item.status === "Done" ? "To do" : "Done";
-    const previous = localItems;
+    if (busyRef.current.has(item.id)) return;
+    // Read the current status from state, not the clicked snapshot: an Undo
+    // toast can outlive a re-render, and a concurrent toggle must be the source
+    // of truth.
+    const current = localItemsRef.current.find((i) => i.id === item.id) ?? item;
+    const nextStatus: TrackItem["status"] = current.status === "Done" ? "To do" : "Done";
+    const previousStatus = current.status;
 
-    setLocalItems((prev) =>
-      prev.map((i) => (i.id === item.id ? { ...i, status: nextStatus } : i))
-    );
-    setBusyIds((prev) => new Set(prev).add(item.id));
+    const setItemStatusLocal = (id: string, status: TrackItem["status"]) => {
+      setLocalItems((prev) =>
+        prev.map((i) => (i.id === id ? { ...i, status } : i))
+      );
+    };
 
-    const result = await setTrackItemStatus(item.id, nextStatus);
+    setItemStatusLocal(current.id, nextStatus);
+    setBusyIds((prev) => new Set(prev).add(current.id));
+
+    let result: { error?: string };
+    try {
+      result = await setTrackItemStatus(current.id, nextStatus);
+    } catch {
+      result = { error: "We couldn't update this step. Please try again." };
+    }
     setBusyIds((prev) => {
       const next = new Set(prev);
-      next.delete(item.id);
+      next.delete(current.id);
       return next;
     });
 
     if (result.error) {
-      setLocalItems(previous); // rollback
+      // Roll back only this item — restoring a whole-list snapshot would wipe
+      // any concurrent optimistic change to other steps.
+      setItemStatusLocal(current.id, previousStatus);
       haptics.error();
       toast.error(result.error);
       return;
@@ -204,11 +247,13 @@ function TrackDetail({
     if (nextStatus === "Done") {
       haptics.success();
       toast("Step completed", {
-        id: trackToastId(item.id),
-        description: item.title,
+        id: trackToastId(current.id),
+        description: current.title,
         action: {
+          // Undo must target this step by id and flip it back to its prior
+          // status, even if the up-next card has already moved on.
           label: "Undo",
-          onClick: () => void toggleItem({ ...item, status: "Done" }),
+          onClick: () => void toggleItem({ ...current, status: "Done" }),
         },
         duration: STEP_UNDO_MS,
       });
@@ -220,10 +265,10 @@ function TrackDetail({
     // all done -> Completed, anything else -> In progress. The server's update
     // carries a `.neq("status", "On hold")` guard, so an On-hold track is left
     // alone on both sides.
-    const updated = localItems.map((i) =>
-      i.id === item.id ? { ...i, status: nextStatus } : i
+    const applied = localItemsRef.current.map((i) =>
+      i.id === current.id ? { ...i, status: nextStatus } : i
     );
-    const complete = updated.length > 0 && updated.every((i) => i.status === "Done");
+    const complete = applied.length > 0 && applied.every((i) => i.status === "Done");
     const nextTrackStatus = complete ? "Completed" : "In progress";
     setLocalTrack((t) =>
       t.status === "On hold" ? t : { ...t, status: nextTrackStatus }
@@ -246,7 +291,12 @@ function TrackDetail({
     setStatusBusy(true);
     const previousStatus = localTrack.status;
     setLocalTrack((t) => ({ ...t, status }));
-    const result = await setTrackStatus(localTrack.id, status);
+    let result: { error?: string };
+    try {
+      result = await setTrackStatus(localTrack.id, status);
+    } catch {
+      result = { error: "We couldn't update this track. Please try again." };
+    }
     setStatusBusy(false);
     if (result.error) {
       setLocalTrack((t) => ({ ...t, status: previousStatus }));
@@ -259,7 +309,12 @@ function TrackDetail({
 
   const remove = async () => {
     setDeleting(true);
-    const result = await deleteTrack(localTrack.id);
+    let result: { error?: string };
+    try {
+      result = await deleteTrack(localTrack.id);
+    } catch {
+      result = { error: "We couldn't delete this track. Please try again." };
+    }
     setDeleting(false);
     if (result.error) {
       haptics.error();
@@ -334,6 +389,21 @@ function TrackDetail({
 
       <TrackPhaseStepper progress={progress} selectedId={selectedId} onSelect={focusPhase} />
 
+      {overdue.length > 0 && (
+        <OverdueBanner
+          count={overdue.length}
+          worstDays={pace.behindDays}
+          onCatchUp={() => setRescheduling(true)}
+        />
+      )}
+
+      {todaySteps.length > 0 && (
+        <TodayStrip
+          count={todaySteps.length}
+          minutes={todayEstimate}
+        />
+      )}
+
       {/* ── Desktop: the plan, full width ───────────────────────────────────
           The stepper above is the only list of phases on this layout. There
           used to be a sticky rail beside the plan listing the same phases,
@@ -398,6 +468,55 @@ function TrackDetail({
 
       {overlays}
     </div>
+  );
+}
+
+function TodayStrip({ count, minutes }: { count: number; minutes: number | null }) {
+  return (
+    <section
+      aria-label="Today's plan"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-card glass-section px-4 py-3"
+    >
+      <p className="text-sm font-medium text-foreground">
+        Today
+        <span className="text-muted-foreground"> · </span>
+        <span className="font-mono tabular-nums">{count} {count === 1 ? "step" : "steps"}</span>
+      </p>
+      {minutes ? (
+        <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 font-mono text-2xs tabular-nums text-foreground/80">
+          ~{formatMinutes(minutes)}
+        </span>
+      ) : null}
+    </section>
+  );
+}
+
+function OverdueBanner({
+  count,
+  worstDays,
+  onCatchUp,
+}: {
+  count: number;
+  worstDays: number;
+  onCatchUp: () => void;
+}) {
+  return (
+    <section
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning-border/60 bg-warning-soft/50 px-4 py-3"
+    >
+      <p className="text-xs leading-relaxed text-warning">
+        <span className="font-semibold">{count} {count === 1 ? "step is" : "steps are"} overdue</span>
+        {worstDays > 0 ? ` — ${worstDays} ${worstDays === 1 ? "day" : "days"} behind.` : "."}
+      </p>
+      <button
+        type="button"
+        onClick={onCatchUp}
+        className="glass-btn-base glass-btn-outline min-h-9 rounded-field px-3 text-xs font-medium"
+      >
+        Catch up
+      </button>
+    </section>
   );
 }
 

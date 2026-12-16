@@ -1,46 +1,40 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { LoadingBar } from "@/components/shared/loading-bar";
 import { useMotionPreferences } from "@/components/shared/motion-provider";
-import { createFrameScheduler } from "@/lib/frame-scheduler";
-import { blurIn, blurInTransition } from "@/lib/motion";
 
-/** How long a navigation must run before the veil is allowed to appear. A
+/** How long a navigation must run before the bar is allowed to appear. A
  *  section change that resolves faster than this never shows it, so quick
- *  navigation doesn't strobe. */
+ *  navigation doesn't flash. */
 const APPEAR_AFTER = 120;
 
-/** Floor on how long the veil stays once it is up, so it doesn't blink out on
+/** Floor on how long the bar stays once it is up, so it doesn't blink out on
  *  the same frame the new page paints. */
 const MIN_VISIBLE = 320;
 
 /** Backstop for a navigation that starts but never lands (cancelled, blocked,
- *  same-route click that fell through) — otherwise the veil would sit there. */
+ *  same-route click that fell through) — otherwise the bar would sit there. */
 const WATCHDOG = 10_000;
 
 const startListeners = new Set<() => void>();
 
-/** The visible slice of the content column, in viewport coordinates. */
-type Box = { left: number; top: number; width: number; height: number };
-
-/** Raises the veil for navigations the click capture below can't see — the
- *  `router.push` calls, which never produce an anchor click. */
+/** Raises the progress bar for navigations the click capture below can't see —
+ *  the `router.push` calls, which never produce an anchor click. */
 export function beginNav() {
   startListeners.forEach((fn) => fn());
 }
 
 /**
- * Navigation veil.
+ * Navigation progress bar.
  *
  * Deliberately not a `loading.tsx`: a route-level fallback replaces the page
  * tree, which takes the sidebar and tab bar down with it and reads as a cold
- * boot. This layers over the live page instead — the content underneath stays
- * mounted and is only blurred, with the loading bar centred on top of it. So a section
- * change looks like the app refocusing, not like a new website opening.
+ * boot. And deliberately not a blurred veil: the live page underneath stays
+ * mounted and readable, while a thin monochrome 2px bar at the viewport top
+ * signals that the next route is resolving.
  *
  * Start is captured from anchor clicks plus {@link beginNav}; end is the
  * pathname committing.
@@ -49,9 +43,6 @@ export function NavLoader() {
   const reducedMotion = useMotionPreferences();
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const columnRef = useRef<HTMLDivElement | null>(null);
-  const [box, setBox] = useState<Box | null>(null);
 
   const appearTimer = useRef<number | null>(null);
   const hideTimer = useRef<number | null>(null);
@@ -88,46 +79,6 @@ export function NavLoader() {
     }, APPEAR_AFTER);
   }, [clear, end]);
 
-  // `document.body` is the portal target, so the loading bar can only render client-side.
-  useEffect(() => setMounted(true), []);
-
-  /* Centre the loading bar on the content column, not the window. The column's left
-     edge sits past the sidebar on desktop, so a viewport-centred bar reads as
-     off to one side; and the column is often taller than the viewport, so it
-     has to be the *visible* slice that's measured. Re-measured on scroll and
-     resize, since either moves the column out from under a fixed element. */
-  const measure = useCallback(() => {
-    const rect = columnRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const top = Math.max(rect.top, 0);
-    const bottom = Math.min(rect.bottom, window.innerHeight);
-    const next = {
-      left: rect.left,
-      width: rect.width,
-      top,
-      height: Math.max(bottom - top, 0),
-    };
-    setBox((previous) => previous &&
-      previous.left === next.left && previous.width === next.width &&
-      previous.top === next.top && previous.height === next.height ? previous : next);
-  }, []);
-
-  useEffect(() => {
-    if (!visible) return;
-    measure();
-    const frame = createFrameScheduler(measure);
-    const observer = new ResizeObserver(frame.schedule);
-    if (columnRef.current) observer.observe(columnRef.current);
-    window.addEventListener("resize", frame.schedule, { passive: true });
-    window.addEventListener("scroll", frame.schedule, { capture: true, passive: true });
-    return () => {
-      frame.cancel();
-      observer.disconnect();
-      window.removeEventListener("resize", frame.schedule);
-      window.removeEventListener("scroll", frame.schedule, true);
-    };
-  }, [visible, measure]);
-
   // Anchor clicks — every <Link> in the sidebar, tab bar and card grids.
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
@@ -137,7 +88,7 @@ export function NavLoader() {
       const target = event.target as Element | null;
       // Controls can legally appear inside card links in the current UI. The
       // capture listener runs before the control's own onClick, so waiting for
-      // preventDefault() there is too late: it would show the navigation veil
+      // preventDefault() there is too late: it would show the progress bar
       // for an action that never navigates.
       if (
         target?.closest(
@@ -181,7 +132,7 @@ export function NavLoader() {
     };
   }, [begin]);
 
-  // The new route committed — drop the veil.
+  // The new route committed — drop the bar.
   const isFirstRender = useRef(true);
   useEffect(() => {
     if (isFirstRender.current) {
@@ -204,47 +155,17 @@ export function NavLoader() {
     <AnimatePresence>
       {visible && (
         <motion.div
-          key="nav-veil"
-          ref={columnRef}
+          key="nav-bar"
           initial={reducedMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
-          className="absolute inset-0 z-50"
+          transition={{ duration: reducedMotion ? 0 : 0.15, ease: "easeOut" }}
+          className="pointer-events-none fixed inset-x-0 top-0 z-[70]"
           role="status"
           aria-label="Loading"
           aria-busy="true"
         >
-          {/* During the entrance main can be transformed. Portal the veil to
-              body so fixed positioning stays viewport-relative, and blur only
-              the visible slice rather than a potentially very tall page. */}
-          {mounted &&
-            box &&
-            createPortal(
-              <motion.div
-                initial={reducedMotion ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
-                className="pointer-events-none fixed z-[60] flex items-center justify-center bg-background/25 backdrop-blur-[3px] motion-reduce:backdrop-blur-none"
-                style={{
-                  left: box.left,
-                  top: box.top,
-                  width: box.width,
-                  height: box.height,
-                }}
-              >
-                <motion.div
-                  initial={reducedMotion ? false : blurIn.initial}
-                  animate={blurIn.animate}
-                  exit={reducedMotion ? undefined : blurIn.exit}
-                  transition={reducedMotion ? { duration: 0 } : blurInTransition}
-                >
-                  <LoadingBar />
-                </motion.div>
-              </motion.div>,
-              document.body
-            )}
+          <LoadingBar top className="h-0.5 w-full" />
         </motion.div>
       )}
     </AnimatePresence>
