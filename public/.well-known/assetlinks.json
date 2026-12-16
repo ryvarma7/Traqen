@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.traqen.twa",
+      "sha256_cert_fingerprints": [
+        "D4:77:D9:6B:7A:44:74:85:06:89:2C:FF:1E:BC:72:9E:08:FC:00:0F:C9:8A:64:A5:2B:F1:9F:9C:1D:34:C8:C9"
+      ]
+    }
+  }
+]

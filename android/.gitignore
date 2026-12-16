@@ -1,0 +1,14 @@
+# Android build outputs
+build/
+app/build/
+.gradle/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local machine config and signing credentials — never commit
+local.properties
+keystore.properties
+*.jks
+*.keystore
+store_icon.png
