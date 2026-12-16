@@ -1,11 +1,11 @@
-import { PageTransition } from "@/components/shell/page-transition";
 import { Skeleton } from "@/components/shared/skeleton";
+import { RouteView } from "@/components/shell/route-view";
 
 /** Calendar skeleton — month card with weekday headers, grid cells and the
  *  selected-day side panel, matching CalendarView. */
 export default function CalendarLoading() {
   return (
-    <PageTransition>
+    <RouteView>
       <div
         className="glass-section rounded-card p-3 sm:p-4 md:p-5 lg:p-6"
         aria-busy="true"
@@ -46,6 +46,6 @@ export default function CalendarLoading() {
           </div>
         </div>
       </div>
-    </PageTransition>
+    </RouteView>
   );
 }

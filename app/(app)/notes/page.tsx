@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { PageTransition } from "@/components/shell/page-transition";
 import { NotesView } from "@/components/notes/notes-view";
+import { RouteView } from "@/components/shell/route-view";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuthData, requireQueryData } from "@/lib/supabase/query";
 
@@ -23,10 +23,8 @@ export default async function NotesPage() {
   if (!auth.user) redirect("/login");
 
   return (
-    <>
-      <PageTransition>
-        <NotesView notes={requireQueryData(notesRes, "notes")} />
-      </PageTransition>
-    </>
+    <RouteView>
+      <NotesView notes={requireQueryData(notesRes, "notes")} />
+    </RouteView>
   );
 }

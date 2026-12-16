@@ -1,16 +1,16 @@
-import { PageTransition } from "@/components/shell/page-transition";
 import { Skeleton } from "@/components/shared/skeleton";
+import { RouteView } from "@/components/shell/route-view";
 
 /** Notes skeleton — masonry-style card grid matching NoteGrid. */
 export default function NotesLoading() {
   return (
-    <PageTransition>
+    <RouteView>
       <div
         className="relative pb-24 md:pb-28"
         aria-busy="true"
         aria-label="Loading notes"
       >
-        <div className="columns-1 gap-3.5 sm:columns-2 lg:columns-3">
+        <div className="columns-1 gap-3 sm:columns-2 lg:columns-3">
           {[0, 1, 2, 3, 4, 5].map((card) => (
             <div
               key={card}
@@ -28,6 +28,6 @@ export default function NotesLoading() {
           ))}
         </div>
       </div>
-    </PageTransition>
+    </RouteView>
   );
 }

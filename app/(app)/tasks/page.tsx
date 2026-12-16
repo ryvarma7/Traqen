@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { PageTransition } from "@/components/shell/page-transition";
 import { TasksView } from "@/components/tasks/tasks-view";
+import { RouteView } from "@/components/shell/route-view";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuthData, requireQueryData } from "@/lib/supabase/query";
 
@@ -22,10 +22,8 @@ export default async function TasksPage() {
   if (!auth.user) redirect("/login");
 
   return (
-    <>
-      <PageTransition>
-        <TasksView tasks={requireQueryData(tasksRes, "tasks")} />
-      </PageTransition>
-    </>
+    <RouteView>
+      <TasksView tasks={requireQueryData(tasksRes, "tasks")} />
+    </RouteView>
   );
 }

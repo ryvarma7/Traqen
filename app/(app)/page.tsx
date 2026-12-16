@@ -11,8 +11,8 @@ import { NotesCarousel, type NotePreview } from "@/components/hub/notes-carousel
 import { TasksPanel, type HubTask } from "@/components/hub/tasks-panel";
 import { TracksHero, type HubTrackFocus } from "@/components/hub/tracks-hero";
 import { TracksPanel, type HubTrackRow } from "@/components/hub/tracks-panel";
-import { PageTransition } from "@/components/shell/page-transition";
 import { PostLoginLoader } from "@/components/shell/post-login-loader";
+import { RouteView } from "@/components/shell/route-view";
 import { buildCalendarEvents, groupByDate } from "@/lib/calendar";
 import { daysUntil } from "@/lib/dates";
 import { priorityRank } from "@/lib/priority";
@@ -487,9 +487,9 @@ export default async function HubPage({
     .sort(bySoonest);
 
   return (
-    <>
-      <PostLoginLoader initiallyActive={justSignedIn === "1"} />
-      <PageTransition>
+    <RouteView>
+      <div>
+        <PostLoginLoader initiallyActive={justSignedIn === "1"} />
         <NameEntryGate needsName={needsName} />
 
         <HubHeader greeting={greeting} name={hasEnteredName ? username : undefined} />
@@ -518,8 +518,8 @@ export default async function HubPage({
         <CalendarTimeline eventsByDate={Object.fromEntries(groupByDate(events))} />
 
         <NotesCarousel notes={notes} />
-      </PageTransition>
-    </>
+      </div>
+    </RouteView>
   );
 }
 

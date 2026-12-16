@@ -1,11 +1,11 @@
-import { PageTransition } from "@/components/shell/page-transition";
 import { Skeleton } from "@/components/shared/skeleton";
+import { RouteView } from "@/components/shell/route-view";
 
 /** Applications skeleton — tab bar, status filter, and table rows matching
  *  ApplicationsView. */
 export default function ApplicationsLoading() {
   return (
-    <PageTransition>
+    <RouteView>
       <div
         className="relative pb-24 md:pb-28"
         aria-busy="true"
@@ -39,6 +39,6 @@ export default function ApplicationsLoading() {
           ))}
         </div>
       </div>
-    </PageTransition>
+    </RouteView>
   );
 }

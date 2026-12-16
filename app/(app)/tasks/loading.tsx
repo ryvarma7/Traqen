@@ -1,11 +1,11 @@
-import { PageTransition } from "@/components/shell/page-transition";
 import { Skeleton } from "@/components/shared/skeleton";
+import { RouteView } from "@/components/shell/route-view";
 
 /** Tasks skeleton — sort bar plus three kanban columns on desktop, stacked
  *  accordion cards on mobile, matching TasksView. */
 export default function TasksLoading() {
   return (
-    <PageTransition>
+    <RouteView>
       <div className="relative pb-24 md:pb-28" aria-busy="true" aria-label="Loading tasks">
         {/* Sort controls */}
         <div className="mb-3 flex items-center justify-end gap-2">
@@ -51,6 +51,6 @@ export default function TasksLoading() {
           ))}
         </div>
       </div>
-    </PageTransition>
+    </RouteView>
   );
 }

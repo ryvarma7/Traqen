@@ -1,11 +1,11 @@
-import { PageTransition } from "@/components/shell/page-transition";
 import { Skeleton } from "@/components/shared/skeleton";
+import { RouteView } from "@/components/shell/route-view";
 
 /** Hub skeleton — mirrors the greeting, attention row, hero, panels, tracks,
  *  timeline and notes carousel so the layout doesn't jump when data lands. */
 export default function HubLoading() {
   return (
-    <PageTransition>
+    <RouteView>
       <div className="space-y-4" aria-busy="true" aria-label="Loading dashboard">
         {/* Greeting */}
         <div className="px-1">
@@ -103,6 +103,6 @@ export default function HubLoading() {
           </div>
         </div>
       </div>
-    </PageTransition>
+    </RouteView>
   );
 }

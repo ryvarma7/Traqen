@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { CalendarView } from "@/components/calendar/calendar-view";
-import { PageTransition } from "@/components/shell/page-transition";
 import { buildCalendarEvents, groupByDate } from "@/lib/calendar";
+import { RouteView } from "@/components/shell/route-view";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuthData, requireQueryData } from "@/lib/supabase/query";
 
@@ -35,8 +35,8 @@ export default async function CalendarPage() {
   });
 
   return (
-    <PageTransition>
+    <RouteView>
       <CalendarView eventsByDate={Object.fromEntries(groupByDate(events))} />
-    </PageTransition>
+    </RouteView>
   );
 }

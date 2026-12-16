@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { PageTransition } from "@/components/shell/page-transition";
 import { ApplicationsView } from "@/components/applications/applications-view";
 import { createClient } from "@/lib/supabase/server";
+import { RouteView } from "@/components/shell/route-view";
 import { requireAuthData, requireQueryData } from "@/lib/supabase/query";
 
 export const dynamic = "force-dynamic";
@@ -26,14 +26,12 @@ export default async function ApplicationsPage() {
   if (!auth.user) redirect("/login");
 
   return (
-    <>
-      <PageTransition>
-        <ApplicationsView
-          jobs={requireQueryData(jobsRes, "job applications")}
-          hackathons={requireQueryData(hackathonsRes, "hackathons")}
-          dropdownOptions={requireQueryData(optionsRes, "dropdown options")}
-        />
-      </PageTransition>
-    </>
+    <RouteView>
+      <ApplicationsView
+        jobs={requireQueryData(jobsRes, "job applications")}
+        hackathons={requireQueryData(hackathonsRes, "hackathons")}
+        dropdownOptions={requireQueryData(optionsRes, "dropdown options")}
+      />
+    </RouteView>
   );
 }
