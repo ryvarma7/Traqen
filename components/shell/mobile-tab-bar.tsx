@@ -3,25 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { Plus } from "lucide-react";
-import { CREATE_ROUTES, NAV_ITEMS, isActiveRoute } from "@/components/shell/nav-items";
+import { NAV_ITEMS, isActiveRoute } from "@/components/shell/nav-items";
 import { useMotionPreferences } from "@/components/shared/motion-provider";
-import { requestCreate } from "@/lib/create-bus";
 import { haptics } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
 /**
  * Floating translucent tab bar (below md), where the sidebar is hidden.
  *
- * The trailing "+" is the app's create affordance on mobile — it dispatches
- * on the create bus, and the view currently on screen opens the same sheet its
- * old floating button opened. It hides on routes with nothing to create
- * (Overview, Calendar) rather than sitting there inert.
+ * The create affordance is a floating "+" button (FabPlus) above the bar,
+ * so the bar only holds destinations and every cell stays evenly sized.
  */
 export function MobileTabBar() {
   const pathname = usePathname();
   const reducedMotion = useMotionPreferences();
-  const canCreate = CREATE_ROUTES.has(pathname);
 
   return (
     /* Outer wrapper owns the viewport anchoring; the bar inside is sized and
@@ -90,19 +85,6 @@ export function MobileTabBar() {
             </motion.div>
           );
         })}
-
-        {canCreate && (
-          <motion.button
-            whileTap={{ scale: 0.92 }}
-            onTap={() => haptics.tap()}
-            type="button"
-            aria-label="Create new"
-            onClick={requestCreate}
-            className="ml-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-foreground bg-foreground text-background"
-          >
-            <Plus className="h-5 w-5" strokeWidth={2.25} />
-          </motion.button>
-        )}
       </nav>
     </div>
   );

@@ -14,20 +14,23 @@
 :root {
   /* Surfaces */
   --color-bg:       #000000;
-  --color-surface:  #0B0B0B;
+  --color-surface:  #0A0A0A;
   --color-card:     #111111;
-  --color-card-hover: #141414;
-  --color-hairline: #1A1A1A;
+  --color-card-hover: #171717;
+  --color-hairline: #1F1F1F;
 
   /* Text */
-  --color-fg:     #FFFFFF;
-  --color-muted:  #C4C4C4;
+  --color-fg:     #EDEDED;
+  --color-muted:  #A1A1A1;
+
+  /* Accent — restrained lime, used only on focus, active nav and selection */
+  --color-accent: #D4F24A;
 
   /* Semantics — hue only where meaning needs it */
-  --color-success: #51CF66;
-  --color-danger:  #FF6B6B;
-  --color-warning: #FFD43B;
-  --color-info:    #4DABF7;
+  --color-success: #4CC38A;
+  --color-danger:  #E5484D;
+  --color-warning: #D7A642;
+  --color-info:    #6BA6F5;
 
   /* Radii — kept in sync with tailwind.config.ts borderRadius */
   --radius-card:  16px;
@@ -93,76 +96,71 @@ body:has(.app-scene)::after {
   }
 
   .glass-btn-outline {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #FFFFFF;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.40);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--color-fg);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
   .glass-btn-outline:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.09);
-    border-color: rgba(255, 255, 255, 0.28);
-    box-shadow: 0 4px 14px -3px rgba(0, 0, 0, 0.50);
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.2);
   }
   .glass-btn-outline:active:not(:disabled) {
-    transform: translateY(0.5px) scale(0.98);
-    box-shadow: inset 0 1px 4px 0 rgba(0, 0, 0, 0.45);
+    transform: scale(0.98);
   }
 
   .glass-btn-primary {
-    background: #FFFFFF;
-    border: 1px solid #FFFFFF;
+    background: var(--color-fg);
+    border: 1px solid var(--color-fg);
     color: #0A0A0A;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.40);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
   }
   .glass-btn-primary:hover:not(:disabled) {
-    background: #F5F5F5;
-    border-color: #F5F5F5;
-    box-shadow: 0 4px 14px -3px rgba(255, 255, 255, 0.20);
+    background: #FFFFFF;
+    border-color: #FFFFFF;
   }
   .glass-btn-primary:active:not(:disabled) {
-    transform: translateY(0.5px) scale(0.98);
-    box-shadow: inset 0 2px 5px 0 rgba(0, 0, 0, 0.20);
+    transform: scale(0.98);
   }
 
   .glass-btn-ghost {
     background: transparent;
     border: 1px solid transparent;
-    color: #FFFFFF;
+    color: var(--color-fg);
   }
   .glass-btn-ghost:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.06);
     border-color: transparent;
   }
 
   .glass-btn-danger {
-    background: linear-gradient(135deg, #E03131 0%, #C92A2A 100%);
-    border: 1px solid #B02525;
+    background: var(--color-danger);
+    border: 1px solid var(--color-danger);
     color: #FFFFFF;
-    box-shadow:
-      0 1px 2px 0 rgba(176, 37, 37, 0.4),
-      0 4px 12px -2px rgba(224, 49, 49, 0.3);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
   .glass-btn-danger:hover:not(:disabled) {
-    background: linear-gradient(135deg, #F03535 0%, #D42E2E 100%);
-    box-shadow:
-      0 2px 4px 0 rgba(176, 37, 37, 0.4),
-      0 8px 20px -4px rgba(224, 49, 49, 0.35);
+    background: #F05A5F;
+    border-color: #F05A5F;
+  }
+  .glass-btn-danger:active:not(:disabled) {
+    transform: scale(0.98);
   }
 
   /* ─── Tiles & Cards ──────────────────────────────────────────────────────── */
-  /* Card surface is #111111 — one tonal step above the #0B0B0B shell behind
-     it. The #1A1A1A hairline is deliberately close to the card tone so it
+  /* Card surface is #111111 — one tonal step above the #0A0A0A shell behind
+     it. The #1F1F1F hairline is deliberately close to the card tone so it
      reads as an edge, not an outline. */
   .glass-tile {
     background: var(--color-card);
     border: 1px solid var(--color-hairline);
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.40);
+    box-shadow: none;
     transition: background var(--duration-fast) var(--ease-out),
                 border-color var(--duration-fast) var(--ease-out);
   }
   .glass-tile-hover:hover {
     background: var(--color-card-hover);
-    border-color: #242424;
+    border-color: #2A2A2A;
   }
 
   /* ─── Sections & Containers ──────────────────────────────────────────────── */
@@ -173,11 +171,11 @@ body:has(.app-scene)::after {
   }
 
   /* ─── Sheets & Modals ───────────────────────────────────────────────────── */
-  /* Sits one tonal step above a card (#111111 → #141414) so it reads as the
+  /* Sits one tonal step above a card (#111111 → #171717) so it reads as the
      topmost layer without needing a heavier fill. */
   .glass-modal {
-    background: #141414;
-    border: 1px solid #1A1A1A;
+    background: #171717;
+    border: 1px solid #262626;
     box-shadow:
       0 24px 60px -12px rgba(0, 0, 0, 0.70),
       0 10px 24px -6px rgba(0, 0, 0, 0.50);
@@ -185,23 +183,23 @@ body:has(.app-scene)::after {
 
   /* ─── Input Fields ───────────────────────────────────────────────────────── */
   .glass-input {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: inset 0 1px 3px 0 rgba(0, 0, 0, 0.30);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: none;
     transition: background-color var(--duration-fast) var(--ease-out),
                 border-color var(--duration-fast) var(--ease-out),
                 box-shadow var(--duration-fast) var(--ease-out);
   }
   .glass-input:focus {
-    background: rgba(255, 255, 255, 0.07);
-    border-color: rgba(255, 255, 255, 0.45);
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.10);
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(212, 242, 74, 0.55);
+    box-shadow: 0 0 0 3px rgba(212, 242, 74, 0.12);
     outline: none;
   }
 
   /* ─── Accent left-border strip (used in attention strip, notes) ─────────── */
   .accent-strip {
-    border-left: 3px solid #FFFFFF;
+    border-left: 3px solid var(--color-accent);
   }
 
   /* ═══ DASHBOARD PRIMITIVES ═══════════════════════════════════════════════
@@ -223,8 +221,8 @@ body:has(.app-scene)::after {
     gap: 0.375rem;
     padding: 0.4375rem 0.875rem;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     color: var(--color-fg);
     font-size: 0.8125rem;
     font-weight: 500;
@@ -233,13 +231,30 @@ body:has(.app-scene)::after {
                 border-color var(--duration-fast) var(--ease-out);
   }
   .pill-btn:hover {
-    background: rgba(255, 255, 255, 0.10);
-    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.18);
   }
 
-  /* Sidebar / bottom-bar nav row. Active state is a quiet filled surface
-     plus brighter text — no accent colour, no underline. */
+  /* Touch devices: inline pills and nav rows meet the 44px minimum target.
+     Desktop pointer precision keeps the denser sizing. */
+  @media (pointer: coarse) {
+    .pill-btn,
+    .nav-item {
+      min-height: 44px;
+    }
+    .segmented-tab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+
+  /* Sidebar / bottom-bar nav row. Active state is a quiet filled surface,
+     a lime indicator bar on the left and brighter text. */
   .nav-item {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.625rem;
@@ -252,20 +267,29 @@ body:has(.app-scene)::after {
                 color var(--duration-fast) var(--ease-out);
   }
   .nav-item:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.04);
     color: var(--color-fg);
   }
   .nav-item[data-active="true"] {
-    background: rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.06);
     color: var(--color-fg);
   }
+  .nav-item[data-active="true"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    height: 1rem;
+    width: 2px;
+    border-radius: 999px;
+    background: var(--color-accent);
+    transform: translateY(-50%);
+  }
 
-  /* Visible but understated keyboard focus. Uses outline rather than
-     box-shadow so it composes with the elevation shadows instead of
-     replacing them. */
+  /* Visible but understated keyboard focus. */
   .nav-item:focus-visible,
   .pill-btn:focus-visible {
-    outline: 2px solid rgba(255, 255, 255, 0.85);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
@@ -290,31 +314,29 @@ body:has(.app-scene)::after {
 
   /* ─── Monochrome auth (black surface, white text) ───────────────────────── */
   .auth-input {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: none;
   }
   .auth-input:focus {
-    background: rgba(255, 255, 255, 0.07);
-    border-color: rgba(255, 255, 255, 0.45);
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(212, 242, 74, 0.55);
+    box-shadow: 0 0 0 3px rgba(212, 242, 74, 0.10);
     outline: none;
   }
 
   .auth-btn-primary {
-    background: #FFFFFF;
-    border: 1px solid #FFFFFF;
+    background: var(--color-fg);
+    border: 1px solid var(--color-fg);
     color: #0A0A0A;
-    box-shadow: none;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
   }
   .auth-btn-primary:hover:not(:disabled) {
-    background: #F5F5F5;
-    border-color: #F5F5F5;
-    box-shadow: 0 4px 14px -3px rgba(255, 255, 255, 0.20);
+    background: #FFFFFF;
+    border-color: #FFFFFF;
   }
   .auth-btn-primary:active:not(:disabled) {
-    transform: translateY(0.5px) scale(0.98);
-    box-shadow: none;
+    transform: scale(0.98);
   }
 }
 
@@ -376,7 +398,7 @@ body:has(.app-scene)::after {
   /* Visible keyboard focus on the black theme. Uses outline (not box-shadow)
      so it composes with the glass-btn shadows instead of fighting them. */
   .focus-ring:focus-visible {
-    outline: 2px solid rgba(255, 255, 255, 0.85);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
@@ -437,7 +459,7 @@ body:has(.app-scene)::after {
 
   .loading-bar-top::before {
     width: 30%;
-    background: rgba(255, 255, 255, 0.9);
+    background: var(--color-accent);
   }
 
   /* Compact monochrome spinner for pending actions inside controls. */
@@ -487,5 +509,49 @@ body:has(.app-scene)::after {
     }
     .skeleton { animation: none; }
     .spinner { animation: none; border-top-color: currentColor; }
+  }
+}
+
+/* ═══ ROUTE VIEW TRANSITIONS ══════════════════════════════════════════════
+ * RouteView wraps each page's loading skeleton and real content in a React
+ * <ViewTransition>. The old route snapshot fades out fast; the incoming one
+ * fades in with a small upward settle. The root cross-fade is disabled so the
+ * persistent shell (sidebar, tab bar, progress bar) stays live and still. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(.route-out) {
+  animation: route-out 200ms linear both;
+}
+::view-transition-new(.route-in) {
+  animation: route-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes route-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes route-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

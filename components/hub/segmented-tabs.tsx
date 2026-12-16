@@ -26,7 +26,7 @@ export function SegmentedTabs<T extends string>({
             onChange(key);
           }}
           className={cn(
-            "focus-ring rounded-field px-2 py-1 text-2xs font-medium transition-colors duration-150",
+            "segmented-tab focus-ring rounded-field px-2 py-1 text-2xs font-medium transition-colors duration-150",
             value === key
               ? "text-foreground"
               : "text-muted-foreground/70 hover:text-muted-foreground"

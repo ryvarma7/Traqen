@@ -25,7 +25,7 @@ export function FormSheet({
   return (
     <ModalShell open={open} onClose={onClose} variant={isMobile ? "sheet" : "centered"}>
       <SheetHeader title={title} headerRight={headerRight} onClose={onClose} />
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-safe pt-4 md:px-6 md:pb-6">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-safe pt-4 sm:px-5 md:px-6 md:pb-6">{children}</div>
     </ModalShell>
   );
 }

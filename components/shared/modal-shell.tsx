@@ -147,6 +147,11 @@ export function ModalShell({
               )}
               onClick={(e) => e.stopPropagation()}
             >
+              {variant === "sheet" && (
+                <div className="flex shrink-0 justify-center pb-1 pt-2" aria-hidden>
+                  <span className="h-1 w-10 rounded-full bg-white/20" />
+                </div>
+              )}
               {children}
             </motion.div>
           </div>

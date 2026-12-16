@@ -6,14 +6,15 @@ import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
 
 /**
- * Floating circular "+" add button — desktop only.
+ * Floating circular "+" add button.
  *
- * Below md the mobile tab bar carries its own "+" (it dispatches on the
- * create bus, opening the same sheet), so this one steps aside rather than
- * stacking a second floating control on top of the bar.
+ * Sits bottom-right on every viewport: on phones it floats clear above the
+ * tab bar (so it never overlaps the nav destinations), on md+ it anchors to
+ * the viewport corner. The tab bar no longer carries a "+", which keeps the
+ * six destination cells evenly sized at narrow widths.
  *
  * Rendered through createPortal(document.body) so it escapes the transform /
- * filter containing block of PageTransition's <motion.main> — inside that
+ * filter containing block of PageTransition's animated wrapper — inside that
  * wrapper, `position: fixed` would anchor to <main> instead of the viewport
  * and ride down the page as the list grows. Portal to body keeps it pinned
  * bottom-right in every layout, desktop and mobile.
@@ -34,13 +35,12 @@ export function FabPlus({
   return createPortal(
     <motion.button
       whileTap={{ scale: 0.95 }}
-      whileHover={{ scale: 1.05 }}
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="glass-btn-base glass-btn-primary fixed bottom-6 right-6 z-30 hidden h-14 w-14 items-center justify-center rounded-full shadow-lg md:flex lg:right-8"
+      className="glass-btn-base glass-btn-primary fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full shadow-lg md:bottom-6 md:right-6 md:h-14 md:w-14 lg:right-8"
     >
-      <Plus className="h-6 w-6" />
+      <Plus className="h-5 w-5 md:h-6 md:w-6" />
     </motion.button>,
     document.body
   );

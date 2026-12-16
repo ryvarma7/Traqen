@@ -20,7 +20,7 @@ const Input = React.forwardRef<
     ref={ref}
     type={type}
     className={cn(
-      "glass-input h-11 w-full rounded-field px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50 md:h-10",
+      "glass-input h-11 w-full rounded-field px-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50 md:h-10 md:text-sm",
       type && NATIVE_PICKER_TYPES.has(type) && "[color-scheme:dark]",
       className
     )}

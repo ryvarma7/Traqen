@@ -236,7 +236,7 @@ export function StepSheet({
             type="date"
             value={date}
             onChange={(event) => setDate(event.target.value)}
-            className={cn(inputClass, "h-10 text-sm [color-scheme:dark]")}
+            className={cn(inputClass, "h-11 text-base [color-scheme:dark] md:h-10 md:text-sm")}
           />
           <p className="mt-1 text-2xs text-muted-foreground/70">
             A step with no date still shows on the plan, but it never reaches
@@ -257,7 +257,7 @@ export function StepSheet({
             value={minutes}
             onChange={(event) => setMinutes(event.target.value)}
             placeholder="e.g. 45"
-            className={cn(inputClass, "h-10 text-sm")}
+            className={cn(inputClass, "h-11 text-base md:h-10 md:text-sm")}
             inputMode="numeric"
           />
         </div>
@@ -290,7 +290,7 @@ export function StepSheet({
                 void rephase(event.target.value);
               }}
               disabled={busy}
-              className="h-10"
+              className="h-11 md:h-10"
             >
               {phases.map((phase) => (
                 <option key={phase.id} value={phase.id}>

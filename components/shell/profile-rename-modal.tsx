@@ -72,10 +72,10 @@ export function ProfileRenameModal() {
       <ModalShell open={renameOpen} onClose={() => { if (!isSubmitting) closeRename(); }} variant={isMobile ? "sheet" : "centered"}>
         <div className="flex flex-col gap-6 p-6">
           <div className="text-center">
-            <h2 className="text-lg font-semibold text-white">
+            <h2 className="text-lg font-semibold text-foreground">
               {renameMode === "rename" ? "Rename your profile" : "What should we call you?"}
             </h2>
-            <p className="mt-1 text-sm text-white/50">
+            <p className="mt-1 text-sm text-muted-foreground">
               This will be your display name across the app.
             </p>
           </div>
@@ -93,7 +93,7 @@ export function ProfileRenameModal() {
                 autoFocus
                 placeholder="Enter your name"
                 className={cn(
-                  "glass-input w-full px-4 py-3 text-white placeholder-white/30",
+                  "glass-input w-full px-4 py-3 text-base text-foreground placeholder:text-muted-foreground/60 md:text-sm",
                   "focus:outline-none focus:ring-2 focus:ring-white/20",
                   errors.username && "border-red-500/50"
                 )}
