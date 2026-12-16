@@ -45,7 +45,7 @@ export function ApplicationsPanel({
         </h2>
         <Link
           href="/applications"
-          className="text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          className="-mr-2 inline-flex min-h-11 items-center px-2 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground md:min-h-0"
         >
           All applications
         </Link>
@@ -62,7 +62,7 @@ export function ApplicationsPanel({
             return (
               <li
                 key={`${row.kind}-${row.id}`}
-                className="flex items-center gap-3 border-b border-white/[0.06] py-2.5 last:border-b-0"
+                className="flex min-h-11 items-center gap-3 border-b border-white/[0.06] py-2.5 last:border-b-0"
               >
                 <Icon
                   className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70"
@@ -70,7 +70,7 @@ export function ApplicationsPanel({
                 />
                 <Link
                   href="/applications"
-                  className="min-w-0 flex-1 truncate text-sm text-foreground transition-opacity hover:opacity-70"
+                  className="inline-flex min-h-11 min-w-0 flex-1 items-center truncate text-sm text-foreground transition-opacity hover:opacity-70"
                 >
                   {row.title}
                 </Link>

@@ -211,7 +211,7 @@ export function TasksPanel({ tasks }: { tasks: HubTask[] }) {
         </h2>
         <Link
           href="/tasks"
-          className="text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          className="-mr-2 inline-flex min-h-11 items-center px-2 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground md:min-h-0"
         >
           All tasks
         </Link>
@@ -233,11 +233,11 @@ export function TasksPanel({ tasks }: { tasks: HubTask[] }) {
                 <motion.li
                   key={task.id}
                   layout={reducedMotion ? false : "position"}
-                  initial={reducedMotion ? false : blurIn.initial}
+                  initial={false}
                   animate={blurIn.animate}
                   exit={reducedMotion ? { opacity: 0 } : blurIn.exit}
                   transition={reducedMotion ? { duration: 0 } : listItemTransition(i)}
-                  className="flex items-center gap-3 border-b border-white/[0.06] py-2.5 last:border-b-0"
+                  className="flex min-h-11 items-center gap-3 border-b border-white/[0.06] py-2.5 last:border-b-0"
                 >
                   <motion.button
                     type="button"
@@ -308,7 +308,7 @@ export function TasksPanel({ tasks }: { tasks: HubTask[] }) {
                       initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ duration: 0.2, ease: "easeOut" }}
-                      className="shrink-0 rounded-field px-2 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+                      className="inline-flex min-h-11 shrink-0 items-center rounded-field px-2 text-2xs font-medium text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
                     >
                       Undo
                     </motion.button>

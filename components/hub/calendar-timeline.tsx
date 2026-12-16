@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { SegmentedTabs } from "@/components/hub/segmented-tabs";
 import {
@@ -16,8 +15,6 @@ import {
 import { parseDateOnly } from "@/lib/dates";
 import { haptics } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
-import { useMotionPreferences } from "@/components/shared/motion-provider";
-import { blurIn, listItemTransition } from "@/lib/motion";
 
 const TABS = [
   { key: "today", label: "Today" },
@@ -65,7 +62,7 @@ export function CalendarTimeline({
           <Link
             href="/calendar"
             aria-label="Full calendar"
-            className="rounded-field p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+            className="flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
           >
             <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
           </Link>
@@ -107,7 +104,6 @@ function DayTimeline({
   events: CalendarEvent[];
 }) {
   const hours = Array.from({ length: HOUR_END - HOUR_START }, (_, i) => HOUR_START + i);
-  const reducedMotion = useMotionPreferences();
   const heading = parseDateOnly(dateKeyValue).toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
@@ -143,14 +139,10 @@ function DayTimeline({
           {/* Events overlay the grid, offset by their slot so several on one
               day stack instead of overlapping. */}
           <div className="absolute inset-y-0 left-0 right-0">
-            {visible.map((event, i) => {
-              const slot = i;
+            {visible.map((event, slot) => {
               return (
-                <motion.div
+                <div
                   key={event.id}
-                  initial={reducedMotion ? false : blurIn.initial}
-                  animate={blurIn.animate}
-                  transition={reducedMotion ? { duration: 0 } : listItemTransition(i)}
                   className="absolute inset-x-1 px-1"
                   style={{ top: slot * 44 + 4 }}
                 >
@@ -166,7 +158,7 @@ function DayTimeline({
                       {sourceLabel[event.source]}
                     </p>
                   </Link>
-                </motion.div>
+                </div>
               );
             })}
           </div>
@@ -259,7 +251,7 @@ function MonthGrid({
             shift(-1);
           }}
           aria-label="Previous month"
-          className="rounded-field px-2 py-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+          className="flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
         >
           ‹
         </button>
@@ -271,13 +263,13 @@ function MonthGrid({
             shift(1);
           }}
           aria-label="Next month"
-          className="rounded-field px-2 py-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+          className="flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
         >
           ›
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
         {WEEKDAYS.map((d) => (
           <span key={d} className="text-center text-2xs text-muted-foreground/60">
             {d.slice(0, 1)}

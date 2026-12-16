@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { ChevronRight, Eye, EyeOff, StickyNote } from "lucide-react";
 import { Spinner } from "@/components/shared/spinner";
 import { toast } from "sonner";
@@ -11,8 +10,6 @@ import { SegmentedTabs } from "@/components/hub/segmented-tabs";
 import { relativeTime } from "@/lib/dates";
 import { haptics } from "@/lib/haptics";
 import { updateNotePrivacy } from "@/lib/notes-privacy";
-import { useMotionPreferences } from "@/components/shared/motion-provider";
-import { blurIn, listItemTransition } from "@/lib/motion";
 
 export type NotePreview = {
   id: string;
@@ -37,7 +34,6 @@ const PREVIEW_LINES = 3;
  * ranking feature and this pass is visual only.
  */
 export function NotesCarousel({ notes }: { notes: NotePreview[] }) {
-  const reducedMotion = useMotionPreferences();
   const [tab, setTab] = React.useState<"recent" | "pinned">("recent");
   /** Optimistic overrides, mirroring the notes page: the card flips instantly
    *  and rolls back if the write fails. */
@@ -103,7 +99,7 @@ export function NotesCarousel({ notes }: { notes: NotePreview[] }) {
           <Link
             href="/notes"
             aria-label="All notes"
-            className="rounded-field p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+            className="flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
           >
             <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
           </Link>
@@ -116,14 +112,8 @@ export function NotesCarousel({ notes }: { notes: NotePreview[] }) {
         </p>
       ) : (
         <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto px-4 pb-4 md:px-5">
-          {visible.map((note, i) => (
-            <motion.div
-              key={note.id}
-              initial={reducedMotion ? false : blurIn.initial}
-              animate={blurIn.animate}
-              transition={reducedMotion ? { duration: 0 } : listItemTransition(i)}
-              className="w-60 shrink-0 sm:w-64"
-            >
+          {visible.map((note) => (
+            <div key={note.id} className="w-[min(15rem,calc(100vw-3.5rem))] shrink-0 sm:w-64">
               <Link
                 href="/notes"
                 className="block h-44 rounded-card border border-white/10 bg-card-hover p-3.5 transition-colors hover:border-white/20"
@@ -158,7 +148,7 @@ export function NotesCarousel({ notes }: { notes: NotePreview[] }) {
                               : "Hide preview on overview"
                         }
                         title={isHidden(note) ? "Show preview" : "Hide preview"}
-                        className="relative z-10 -mr-1 rounded-field p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:cursor-wait disabled:opacity-70"
+                        className="relative z-10 -my-2 -mr-2 flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground disabled:cursor-wait disabled:opacity-70"
                       >
                         {privacyPending[note.id] ? (
                           <Spinner />
@@ -198,7 +188,7 @@ export function NotesCarousel({ notes }: { notes: NotePreview[] }) {
                   </div>
                 )}
               </Link>
-            </motion.div>
+            </div>
           ))}
         </div>
       )}

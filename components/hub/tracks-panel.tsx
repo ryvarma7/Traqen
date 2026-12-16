@@ -41,7 +41,7 @@ export function TracksPanel({ tracks }: { tracks: HubTrackRow[] }) {
         </h2>
         <Link
           href="/tracks"
-          className="text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          className="-mr-2 inline-flex min-h-11 items-center px-2 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground md:min-h-0"
         >
           All tracks
         </Link>
@@ -58,7 +58,7 @@ export function TracksPanel({ tracks }: { tracks: HubTrackRow[] }) {
             return (
               <li
                 key={row.id}
-                className="flex items-start gap-3 border-b border-white/[0.06] py-2.5 last:border-b-0"
+                className="flex min-h-11 items-start gap-3 border-b border-white/[0.06] py-2.5 last:border-b-0"
               >
                 <GraduationCap
                   className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/70"
@@ -67,7 +67,7 @@ export function TracksPanel({ tracks }: { tracks: HubTrackRow[] }) {
                 <div className="min-w-0 flex-1">
                   <Link
                     href={`/tracks/${row.id}`}
-                    className="block truncate text-sm text-foreground transition-opacity hover:opacity-70"
+                    className="flex min-h-11 items-center truncate text-sm text-foreground transition-opacity hover:opacity-70"
                   >
                     {row.title}
                   </Link>

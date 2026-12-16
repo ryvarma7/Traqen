@@ -23,20 +23,20 @@ const QUICK_ACTIONS = [
  */
 export function HubHeader({ greeting, name }: { greeting: string; name?: string }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3 sm:gap-4">
       <div className="min-w-0">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           {greeting}
-          {name && <span className="text-foreground/60"> {name}</span>}
+          {name && <span className="text-muted-foreground"> {name}</span>}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           <span suppressHydrationWarning>{formatToday()}</span>
         </p>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
         {QUICK_ACTIONS.map(({ href, label, short, icon: Icon }) => (
-          <Link key={href} href={href} className="pill-btn">
+          <Link key={href} href={href} className="pill-btn min-h-11 justify-center sm:min-h-0">
             <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
             <span className="hidden sm:inline">{label}</span>
             <span className="sm:hidden">{short}</span>

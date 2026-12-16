@@ -128,7 +128,7 @@ export function TracksHero({ focus }: { focus: HubTrackFocus | null }) {
         </p>
         <Link
           href={`/tracks/${focus.trackId}`}
-          className="text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          className="-my-2 inline-flex min-h-11 items-center text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           Open track
         </Link>
@@ -157,7 +157,7 @@ export function TracksHero({ focus }: { focus: HubTrackFocus | null }) {
             onClick={() => void markDone()}
             disabled={busy}
             className={cn(
-              "glass-btn-base flex h-10 items-center gap-2 rounded-field px-4 text-sm disabled:opacity-60",
+              "glass-btn-base flex h-11 items-center gap-2 rounded-field px-4 text-sm disabled:opacity-60 md:h-10",
               done
                 ? "glass-btn-ghost text-muted-foreground"
                 : "glass-btn-primary"
@@ -173,7 +173,7 @@ export function TracksHero({ focus }: { focus: HubTrackFocus | null }) {
 
           <Link
             href={`/tracks/${focus.trackId}`}
-            className="glass-btn-base glass-btn-ghost flex h-10 items-center gap-1.5 rounded-field px-3 text-sm text-muted-foreground hover:text-foreground"
+            className="glass-btn-base glass-btn-ghost flex h-11 items-center gap-1.5 rounded-field px-3 text-sm text-muted-foreground hover:text-foreground md:h-10"
           >
             Plan
             <ArrowRight className="h-3.5 w-3.5" />

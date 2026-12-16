@@ -327,7 +327,6 @@ function AttentionLane({
             <AttentionCard
               key={item.id}
               item={item}
-              index={groupIndex * 3 + itemIndex}
               className={cn(
                 itemIndex >= mobileLimit && "hidden",
                 "md:list-item md:w-72 md:max-w-full md:shrink-0 md:snap-start xl:w-[calc((100%-1.5rem)/3)] xl:min-w-72"
@@ -353,9 +352,8 @@ function AttentionLane({
   );
 }
 
-function AttentionCard({ item, index, className }: { item: AttentionItem; index: number; className?: string }) {
+function AttentionCard({ item, className }: { item: AttentionItem; className?: string }) {
   const Icon = KIND_ICON[item.kind] ?? CircleDot;
-  const reduceMotion = useReducedMotion();
   const datePill = item.date ? (
     <CountdownPill date={item.date} role={item.role ?? undefined} className="shrink-0" />
   ) : (
@@ -366,10 +364,7 @@ function AttentionCard({ item, index, className }: { item: AttentionItem; index:
 
   return (
     <motion.li
-      layout={!reduceMotion}
-      initial={reduceMotion ? false : { opacity: 0, filter: "blur(8px)", scale: 0.98 }}
-      animate={{ opacity: 1, filter: "blur(0px)", scale: 1 }}
-      transition={{ duration: reduceMotion ? 0 : 0.25, delay: reduceMotion ? 0 : Math.min(index, 8) * 0.04, ease: "easeOut" }}
+      layout="position"
       className={cn("min-w-0", className)}
     >
       <Link
