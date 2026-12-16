@@ -49,7 +49,7 @@ function LoginContent() {
         </Button>
       </motion.form>
 
-      <p className="mt-6 text-center text-xs text-white/50">
+      <p className="mt-6 text-center text-xs text-muted-foreground/70">
         New to Traqen? The same button creates your account — no forms.
       </p>
     </AuthCard>

@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { MotionConfig } from "framer-motion";
+import { X } from "lucide-react";
 import { ModalShell } from "@/components/shared/modal-shell";
 import { useIsMobile } from "@/lib/hooks";
 import { haptics } from "@/lib/haptics";
@@ -71,6 +72,17 @@ export function ProfileRenameModal() {
     <MotionConfig transition={{ duration: 0.25, ease: "easeOut" }}>
       <ModalShell open={renameOpen} onClose={() => { if (!isSubmitting) closeRename(); }} variant={isMobile ? "sheet" : "centered"}>
         <div className="flex flex-col gap-6 p-6">
+          {renameMode === "rename" && (
+            <button
+              type="button"
+              onClick={() => { if (!isSubmitting) closeRename(); }}
+              aria-label="Close"
+              disabled={isSubmitting}
+              className="glass-btn-base glass-btn-ghost absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
           <div className="text-center">
             <h2 className="text-lg font-semibold text-foreground">
               {renameMode === "rename" ? "Rename your profile" : "What should we call you?"}

@@ -110,6 +110,7 @@ export function ModalShell({
           />
 
           <div
+            onClick={onClose}
             className={cn(
               "relative z-10 flex min-h-full",
               variant === "sheet"

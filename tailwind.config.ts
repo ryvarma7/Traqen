@@ -19,46 +19,46 @@ const config: Config = {
       colors: {
         // ── Monochrome black + white palette (matches login page) ────────────
         background:   "#000000",   // pure black — same as auth pages, app base
-        foreground:   "#FFFFFF",   // white text
-        surface:      "#0B0B0B",   // sidebar / section surface
-        border:       "#1A1A1A",   // hairline divider — very low contrast
-        // Tonal elevation ramp: base #000 → surface #0B0B0B → card #111111.
+        foreground:   "#EDEDED",   // off-white text — cuts halation on black
+        surface:      "#0A0A0A",   // sidebar / section surface
+        border:       "#1F1F1F",   // hairline divider — reads as an edge, not an outline
+        // Tonal elevation ramp: base #000 → surface #0A0A0A → card #111111.
         // Cards sit ABOVE the sidebar rather than matching it, so panels read
         // as elevation instead of outlines (see `--color-card` in globals.css).
         card: {
           DEFAULT: "#111111",   // card surface — one step up from `surface`
-          hover:   "#141414",   // hover / pressed lift
+          hover:   "#171717",   // hover / pressed lift
         },
         muted: {
           DEFAULT:    "#111111",   // tinted muted surface
-          foreground: "#C4C4C4",   // brighter grey secondary text
+          foreground: "#A1A1A1",   // secondary text — still clears 4.5:1 on black
         },
         accent: {
-          DEFAULT:    "#FFFFFF",   // monochrome accent
-          foreground: "#000000",
-          soft:       "#141414",   // dark tint behind accents
-          subtle:     "#1F1F1F",   // hover states
+          DEFAULT:    "#D4F24A",   // restrained lime — focus, active nav, selection
+          foreground: "#0A0A0A",
+          soft:       "#1A1F0A",   // dark tint behind accents
+          subtle:     "#242B0F",   // hover states
         },
-        // ── Semantic colours (hues kept — tuned to read on black) ────────────
+        // ── Semantic colours (toned down to sit inside the black palette) ─────
         success: {
-          DEFAULT: "#51CF66",
-          soft:    "#0F2E18",
-          border:  "#2B6E3F",
+          DEFAULT: "#4CC38A",
+          soft:    "#0C2418",
+          border:  "#235C3D",
         },
         danger: {
-          DEFAULT: "#FF6B6B",
-          soft:    "#33151A",
-          border:  "#7A2E35",
+          DEFAULT: "#E5484D",
+          soft:    "#2A1215",
+          border:  "#6B262B",
         },
         warning: {
-          DEFAULT: "#FFD43B",
-          soft:    "#332A10",
-          border:  "#7A6423",
+          DEFAULT: "#D7A642",
+          soft:    "#27200D",
+          border:  "#5E4C1D",
         },
         info: {
-          DEFAULT: "#4DABF7",
-          soft:    "#0F2438",
-          border:  "#275E8E",
+          DEFAULT: "#6BA6F5",
+          soft:    "#0D1B2E",
+          border:  "#264B76",
         },
         // ── Olive scale (kept for compatibility — now neutral greys) ─────────
         olive: {

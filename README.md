@@ -130,9 +130,6 @@ It never signs in or writes to Supabase. It checks desktop/mobile layouts,
 note typing, calendar selection, reduced motion, and sampled scroll frame times.
 It is not a substitute for real-device or authenticated end-to-end testing.
 
-See [`docs/performance.md`](docs/performance.md) for the workload, measured
-before/after results, and limitations.
-
 ## Deploy
 
 ### Vercel

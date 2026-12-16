@@ -49,3 +49,10 @@ skills-lock.json
 
 # windows acl recovery dumps
 .acl-recovery/
+
+# agent / knowledge-graph artifacts (local tooling, not needed for deploy)
+graphify-out/
+docs/
+AGENTS.md
+*.tmp
+*.bak
