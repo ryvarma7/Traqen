@@ -16,6 +16,7 @@ export const setTaskStatus = async () => ({});
 export const saveNote = async () => ({});
 export const deleteNote = async () => ({});
 export const updateNotePrivacy = async () => window.__privacyFail ? { error: "Synthetic write failure" } : {};
+export const setNotePrivacy = updateNotePrivacy;
 export const saveHackathonNotes = async () => ({});
 export const saveJobApplicationNotes = async () => ({});
 export const deleteTrack = async () => ({});

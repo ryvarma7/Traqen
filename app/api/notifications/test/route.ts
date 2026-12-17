@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import { todayISO } from "@/lib/dates";
 import { buildPushPayload, sendPushToSubscription } from "@/lib/notifications/web-push";
 import { NO_STORE_HEADERS, sameOrigin } from "@/lib/notifications/validation";
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
   const {
     data: { user },
     error: userError,
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (userError || !user) {
     return NextResponse.json(
       { error: "Your session has expired. Please sign in again." },

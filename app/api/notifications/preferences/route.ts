@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import { notificationPreferencesSchema, normalizePreferences } from "@/lib/notifications/preferences";
 import { NO_STORE_HEADERS, sameOrigin } from "@/lib/notifications/validation";
 
@@ -8,7 +9,7 @@ export async function GET() {
   const {
     data: { user },
     error: userError,
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (userError || !user) {
     return NextResponse.json(
       { error: "Your session has expired. Please sign in again." },
@@ -44,7 +45,7 @@ export async function PUT(request: Request) {
   const {
     data: { user },
     error: userError,
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (userError || !user) {
     return NextResponse.json(
       { error: "Your session has expired. Please sign in again." },

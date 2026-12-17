@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 
 type ActionResult = { error?: string };
 
@@ -24,7 +25,7 @@ export async function saveNote(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
 
   const parsed = noteSchema.safeParse(values);
@@ -64,7 +65,7 @@ export async function deleteNote(id: string): Promise<ActionResult> {
   }
 
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   const { data, error } = await supabase
     .from("notes")
@@ -77,5 +78,31 @@ export async function deleteNote(id: string): Promise<ActionResult> {
   if (!data) return { error: "That note no longer exists." };
   revalidatePath("/");
   revalidatePath("/notes");
+  return {};
+}
+
+/** Toggle whether a note's preview is hidden on the overview. Runs as a
+ *  server action so the notes views never pull the browser Supabase client
+ *  into their bundles. */
+export async function setNotePrivacy(
+  id: string,
+  isPrivate: boolean
+): Promise<ActionResult> {
+  if (!noteIdSchema.safeParse(id).success || typeof isPrivate !== "boolean") {
+    return { error: "Unable to update note visibility." };
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await getVerifiedUser(supabase);
+  if (!user) return { error: "Your session has expired. Please sign in again." };
+
+  const { data, error } = await supabase
+    .from("notes")
+    .update({ private: isPrivate })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) return { error: "Unable to update note visibility." };
   return {};
 }

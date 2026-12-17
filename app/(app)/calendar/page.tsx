@@ -3,6 +3,7 @@ import { CalendarView } from "@/components/calendar/calendar-view";
 import { buildCalendarEvents, groupByDate } from "@/lib/calendar";
 import { RouteView } from "@/components/shell/route-view";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import { requireAuthData, requireQueryData } from "@/lib/supabase/query";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export default async function CalendarPage() {
   // Auth check in parallel with the reads; RLS scopes rows to auth.uid().
   const [userRes, tasksRes, jobsRes, hackathonsRes, tracksRes, trackItemsRes] =
     await Promise.all([
-      supabase.auth.getUser(),
+      getVerifiedUser(supabase),
       supabase.from("tasks").select("id, title, status, due_date"),
       supabase.from("job_applications").select("id, company, status, deadline, follow_up_date"),
       supabase.from("hackathons").select("id, hackathon_name, status, start_date, deadline, follow_up_date"),

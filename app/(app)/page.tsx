@@ -17,7 +17,8 @@ import { buildCalendarEvents, groupByDate } from "@/lib/calendar";
 import { daysUntil } from "@/lib/dates";
 import { priorityRank } from "@/lib/priority";
 import { createClient } from "@/lib/supabase/server";
-import { readProfile } from "@/lib/supabase/profile";
+import { getVerifiedUser } from "@/lib/supabase/auth";
+import { readOwnProfile } from "@/lib/supabase/profile";
 import { requireAuthData, requireQueryData } from "@/lib/supabase/query";
 import {
   focusTrack,
@@ -76,6 +77,7 @@ export default async function HubPage({
   // user.id because RLS already scopes every table to auth.uid().
   const [
     userRes,
+    profileRes,
     jobsRes,
     hackathonsRes,
     tasksRes,
@@ -84,7 +86,11 @@ export default async function HubPage({
     trackPhasesRes,
     trackItemsRes,
   ] = await Promise.all([
-    supabase.auth.getUser(),
+    getVerifiedUser(supabase),
+    // readOwnProfile repairs a missing profile row through ensure_profile, so a
+    // half-provisioned account recovers instead of crashing the hub. RLS scopes
+    // it to auth.uid(), so it runs in this batch rather than after auth.
+    readOwnProfile(supabase),
     supabase
       .from("job_applications")
       .select("id, company, role_type, status, priority, deadline, follow_up_date"),
@@ -107,9 +113,6 @@ export default async function HubPage({
   const auth = requireAuthData(userRes, "hub auth");
   if (!auth.user) redirect("/login");
 
-  // readProfile repairs a missing profile row through ensure_profile, so a
-  // half-provisioned account recovers instead of crashing the hub.
-  const profileRes = await readProfile(supabase, (auth.user as { id: string }).id);
   const profile = requireQueryData(profileRes, "hub profile");
   const jobs = requireQueryData(jobsRes, "hub job applications");
   const hackathons = requireQueryData(hackathonsRes, "hub hackathons");

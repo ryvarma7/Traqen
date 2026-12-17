@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import { safeActionError } from "@/lib/action-errors";
 import { isValidDateOnly } from "@/lib/dates";
 import { HACKATHON_STATUSES, JOB_STATUSES, PRIORITIES } from "@/lib/types";
@@ -103,7 +104,7 @@ export async function saveJobApplication(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (id !== undefined && !idSchema.safeParse(id).success) {
     return { error: "Unable to save this application." };
@@ -137,7 +138,7 @@ export async function saveJobApplication(
 
 export async function deleteJobApplication(id: string): Promise<ActionResult> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) return { error: "Unable to delete this application." };
   const { data, error } = await supabase.from("job_applications").delete()
@@ -156,7 +157,7 @@ export async function saveHackathon(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (id !== undefined && !idSchema.safeParse(id).success) {
     return { error: "Unable to save this hackathon." };
@@ -190,7 +191,7 @@ export async function saveHackathon(
 
 export async function deleteHackathon(id: string): Promise<ActionResult> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) return { error: "Unable to delete this hackathon." };
   const { data, error } = await supabase.from("hackathons").delete()
@@ -211,7 +212,7 @@ export async function saveJobApplicationNotes(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) return { error: "Unable to save these notes." };
 
@@ -238,7 +239,7 @@ export async function saveHackathonNotes(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) return { error: "Unable to save these notes." };
 
@@ -267,7 +268,7 @@ export async function addDropdownOption(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
 
   const parsedValue = z.string().trim().min(1).max(200).safeParse(value);

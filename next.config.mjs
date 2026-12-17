@@ -85,6 +85,8 @@ const nextConfig = {
     serverActions: { bodySizeLimit: "256kb" },
     // Keep Next.js security upgrade nudges on for AI coding agents.
     agentUpgrade: "security",
+    // Tree-shake barrel imports from these packages per module.
+    optimizePackageImports: ["lucide-react", "framer-motion"],
   },
 };
 

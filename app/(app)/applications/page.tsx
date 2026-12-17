@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { ApplicationsView } from "@/components/applications/applications-view";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import { RouteView } from "@/components/shell/route-view";
 import { requireAuthData, requireQueryData } from "@/lib/supabase/query";
 
@@ -12,7 +13,7 @@ export default async function ApplicationsPage() {
 
   // Auth check runs in parallel with the reads; RLS scopes rows to auth.uid().
   const [userRes, jobsRes, hackathonsRes, optionsRes] = await Promise.all([
-    supabase.auth.getUser(),
+    getVerifiedUser(supabase),
     supabase
       .from("job_applications")
       .select("id, company, role_type, status, stage_detail, priority, location_mode, start_date, end_date, deadline, applied_date, follow_up_date, application_link, source, contact_person, notes"),

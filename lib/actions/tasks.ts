@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import { safeActionError } from "@/lib/action-errors";
 import { isValidDateOnly } from "@/lib/dates";
 
@@ -45,7 +46,7 @@ export async function saveTask(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (id !== undefined && !idSchema.safeParse(id).success) {
     return { error: "Unable to save this task." };
@@ -93,7 +94,7 @@ export async function saveTask(
 
 export async function deleteTask(id: string): Promise<ActionResult> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) return { error: "Unable to delete this task." };
   const { data, error } = await supabase
@@ -115,7 +116,7 @@ export async function setTaskStatus(
   status: "To do" | "In progress" | "Done"
 ): Promise<ActionResult> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) return { error: "Unable to update this task." };
   const parsedStatus = z.enum(["To do", "In progress", "Done"]).safeParse(status);
@@ -141,7 +142,7 @@ export async function saveTaskNotes(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) return { error: "Unable to save these notes." };
 

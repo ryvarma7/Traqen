@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { NAV_ITEMS, isActiveRoute } from "@/components/shell/nav-items";
+import { PrefetchLink } from "@/components/shell/prefetch-link";
 import { ProfileMenu } from "@/components/shell/profile-menu";
 import { haptics } from "@/lib/haptics";
 
@@ -55,7 +56,7 @@ export function AppSidebar() {
                 whileTap={{ scale: 0.97 }}
                 onTap={() => haptics.tap()}
               >
-                <Link
+                <PrefetchLink
                   href={href}
                   aria-current={active ? "page" : undefined}
                   aria-label={label}
@@ -65,7 +66,7 @@ export function AppSidebar() {
                 >
                   <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                   <span className="hidden truncate lg:inline">{label}</span>
-                </Link>
+                </PrefetchLink>
               </motion.div>
             );
           })}

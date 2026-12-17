@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { NAV_ITEMS, isActiveRoute } from "@/components/shell/nav-items";
+import { PrefetchLink } from "@/components/shell/prefetch-link";
 import { useMotionPreferences } from "@/components/shared/motion-provider";
 import { haptics } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -38,7 +38,7 @@ export function MobileTabBar() {
               onTap={() => haptics.tap()}
               className="min-w-0 flex-1"
             >
-              <Link
+              <PrefetchLink
                 href={href}
                 aria-current={active ? "page" : undefined}
                 aria-label={label}
@@ -81,7 +81,7 @@ export function MobileTabBar() {
                 <span className="relative z-10 w-full truncate text-center text-[10px] font-medium leading-none">
                   {short}
                 </span>
-              </Link>
+              </PrefetchLink>
             </motion.div>
           );
         })}

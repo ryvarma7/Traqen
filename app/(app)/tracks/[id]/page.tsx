@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { TrackDetailView } from "@/components/tracks/track-detail-view";
 import { RouteView } from "@/components/shell/route-view";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import { readOptionalQueryData, requireAuthData, requireQueryData } from "@/lib/supabase/query";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export default async function TrackDetailPage({
 
   // RLS guarantees these rows belong to the signed-in user.
   const [userRes, trackRes, phasesRes, itemsRes] = await Promise.all([
-    supabase.auth.getUser(),
+    getVerifiedUser(supabase),
     supabase
       .from("learning_tracks")
        .select("id, title, description, start_date, end_date, status, created_at")

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { createClient } from "@/lib/supabase/server";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -16,7 +17,7 @@ export type VerifiedUser = {
  * contract the pages and `requireAuthData` already expect. Every database
  * read/write is still scoped by RLS to `auth.uid()`.
  */
-export async function getVerifiedUser(
+export const getVerifiedUser = cache(async function getVerifiedUser(
   supabase: ServerClient
 ): Promise<{ data: { user: VerifiedUser | null }; error: unknown }> {
   const { data, error } = await supabase.auth.getClaims();
@@ -39,4 +40,4 @@ export async function getVerifiedUser(
     },
     error: null,
   };
-}
+});

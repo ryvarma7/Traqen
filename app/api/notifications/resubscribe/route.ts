@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import { NO_STORE_HEADERS, pushSubscriptionSchema, sameOrigin } from "@/lib/notifications/validation";
 
 /** The service worker re-registers a rotated subscription. Called from the
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
   const {
     data: { user },
     error: userError,
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (userError || !user) {
     return new NextResponse(null, { status: 204, headers: NO_STORE_HEADERS });
   }

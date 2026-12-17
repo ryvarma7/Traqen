@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { TasksView } from "@/components/tasks/tasks-view";
 import { RouteView } from "@/components/shell/route-view";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import { requireAuthData, requireQueryData } from "@/lib/supabase/query";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export default async function TasksPage() {
 
   // Auth check runs in parallel with the reads; RLS scopes rows to auth.uid().
   const [userRes, tasksRes] = await Promise.all([
-    supabase.auth.getUser(),
+    getVerifiedUser(supabase),
     supabase
       .from("tasks")
       .select("id, title, description, notes, status, priority, due_date, category, related_type, related_name"),

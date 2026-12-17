@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import { readProfile } from "@/lib/supabase/profile";
 import { googleAvatarUrl } from "@/lib/profile-avatar";
 
@@ -10,7 +11,7 @@ export async function GET() {
   const {
     data: { user },
     error: userError,
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
 
   if (userError || !user) {
     return NextResponse.json({ error: "Your session has expired. Please sign in again." }, {

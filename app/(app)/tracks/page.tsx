@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { TracksView, type TrackSummary } from "@/components/tracks/tracks-view";
 import { RouteView } from "@/components/shell/route-view";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import { nextStepByTrack } from "@/lib/track-plan";
 import { requireAuthData, requireQueryData } from "@/lib/supabase/query";
 
@@ -13,7 +14,7 @@ export default async function TracksPage() {
 
   // Auth check in parallel with the reads; RLS scopes rows to auth.uid().
   const [userRes, tracksRes, phasesRes, itemsRes] = await Promise.all([
-    supabase.auth.getUser(),
+    getVerifiedUser(supabase),
     supabase
       .from("learning_tracks")
       .select("id, title, description, start_date, end_date, status, created_at")

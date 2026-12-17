@@ -906,6 +906,8 @@ create index if not exists idx_notes_user_id on public.notes(user_id);
 create index if not exists idx_track_phases_user_id on public.track_phases(user_id);
 create index if not exists idx_track_items_user_id on public.track_items(user_id);
 create index if not exists idx_track_items_phase_id on public.track_items(phase_id);
+create index if not exists idx_track_phases_track_owner on public.track_phases(track_id, user_id);
+create index if not exists idx_track_items_phase_owner on public.track_items(phase_id, track_id, user_id);
 create index if not exists idx_learning_plan_usage_user_id
   on public.learning_plan_usage(user_id, usage_date desc);
 

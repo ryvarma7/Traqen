@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import { usernameSchema } from "@/lib/profile-validation";
 import { readProfile } from "@/lib/supabase/profile";
 
@@ -20,7 +21,7 @@ export async function PATCH(request: Request) {
   const {
     data: { user },
     error: userError,
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
 
   if (userError || !user) {
     return NextResponse.json(

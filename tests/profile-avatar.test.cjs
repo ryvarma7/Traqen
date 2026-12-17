@@ -44,7 +44,7 @@ test("avatar route requires auth and proxies only allowlisted hosts", () => {
     path.join(root, "app/api/profile/avatar/route.ts"),
     "utf8"
   );
-  assert.match(source, /auth\.getUser\(\)/);
+  assert.match(source, /getVerifiedUser\(supabase\)/);
   assert.match(source, /googleAvatarUrl/);
   assert.match(source, /status:\s*401/);
   assert.match(source, /content-type/i);
