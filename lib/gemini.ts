@@ -245,6 +245,19 @@ function configuredThinkingLevel(): GeminiThinkingLevel {
   return "HIGH";
 }
 
+/** Upper bound on a Retry-After delay, so a provider cannot stall the action. */
+const MAX_RETRY_AFTER_MS = 10_000;
+
+/** Reads a Retry-After header (seconds or HTTP date) into milliseconds. */
+function parseRetryAfterMs(response: Response): number | null {
+  const raw = response.headers?.get?.("retry-after")?.trim();
+  if (!raw) return null;
+  if (/^\d+$/.test(raw)) return Number(raw) * 1000;
+  const timestamp = Date.parse(raw);
+  if (Number.isNaN(timestamp)) return null;
+  return Math.max(0, timestamp - Date.now());
+}
+
 /** Sleeps for `ms` unless the signal aborts first; resolves false on abort. */
 function abortableSleep(ms: number, signal: AbortSignal): Promise<boolean> {
   if (signal.aborted) return Promise.resolve(false);
@@ -395,7 +408,14 @@ export async function generateGeminiText(
         throw new GeminiRequestError("provider", response.status);
       }
 
-      if (!(await abortableSleep(RETRY_DELAY_MS * 2 ** attempt, controller.signal))) {
+      // A 429 often carries Retry-After. Honour it when it is sensible, and
+      // cap it so a long suggestion cannot outlive the request's own timeout.
+      const retryAfterMs = parseRetryAfterMs(response);
+      const delayMs =
+        retryAfterMs !== null
+          ? Math.min(retryAfterMs, MAX_RETRY_AFTER_MS)
+          : RETRY_DELAY_MS * 2 ** attempt;
+      if (!(await abortableSleep(delayMs, controller.signal))) {
         throw new GeminiRequestError("timeout");
       }
     }

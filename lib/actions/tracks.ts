@@ -6,6 +6,7 @@ import { isValidDateOnly } from "@/lib/dates";
 import { safeActionError } from "@/lib/action-errors";
 import { GeminiRequestError, generateGeminiText } from "@/lib/gemini";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/auth";
 import {
   learningPlanInputSchema,
   resolveOffset,
@@ -19,6 +20,7 @@ import {
   mergeEnrichment,
   parseEnrichment,
   planEnrichmentBatches,
+  retryableBatches,
   type EnrichedStep,
 } from "@/lib/tracks/enrich";
 import { buildOutlineMessages, parseOutline } from "@/lib/tracks/outline";
@@ -112,7 +114,7 @@ export async function importTrack(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
 
   if (typeof startDate !== "string" || !isValidDateOnly(startDate)) {
@@ -384,12 +386,17 @@ async function enrichOutline(
     brief: {
       title: outline.phases[batch.phaseIndex].title,
       description: outline.phases[batch.phaseIndex].description ?? null,
+      stepCount: outline.phases[batch.phaseIndex].items.length,
       steps: batch.steps,
     },
   }));
 
-  const results = await mapWithLimit(briefs, ENRICH_CONCURRENCY, async (entry, index) => {
-    if (index > 0) {
+  const writeBatch = async (
+    entry: (typeof briefs)[number],
+    index: number,
+    stagger: boolean
+  ): Promise<Map<number, EnrichedStep> | null> => {
+    if (stagger && index > 0) {
       // The stagger is bounded by the number of calls in flight, so a plan
       // with many batches does not push the last one minutes into the wait.
       await new Promise((resolve) =>
@@ -426,7 +433,28 @@ async function enrichOutline(
     return new Map(
       [...parsed.steps].filter(([stepIndex]) => allowed.has(stepIndex))
     );
-  });
+  };
+
+  const results = await mapWithLimit(briefs, ENRICH_CONCURRENCY, (entry, index) =>
+    writeBatch(entry, index, true)
+  );
+
+  // One bounded second pass over the batches that came back empty or
+  // failed. It runs only when there is enough budget left for a whole
+  // call, so a retry can never push the action past its limit.
+  const retry = retryableBatches(batches, results);
+  if (retry.length > 0 && deadline - Date.now() > ENRICH_TIMEOUT_MS) {
+    console.info("Retrying failed learning plan enrichment batches", {
+      batches: retry.length,
+    });
+    const retryIndexes = retry.map((batch) => batches.indexOf(batch));
+    const retryResults = await mapWithLimit(retry, ENRICH_CONCURRENCY, (batch, index) =>
+      writeBatch(briefs[retryIndexes[index]], index, false)
+    );
+    retryIndexes.forEach((originalIndex, index) => {
+      results[originalIndex] = retryResults[index];
+    });
+  }
 
   // Fold the batches back into one map of answers per phase.
   const perPhase: Array<Map<number, EnrichedStep>> = outline.phases.map(
@@ -462,7 +490,7 @@ export async function generateLearningPlan(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) {
     return { error: "Your session has expired. Please sign in again.", code: "UNAUTHENTICATED" };
   }
@@ -605,7 +633,7 @@ export async function convertPastedTrack(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) {
     return { error: "Your session has expired. Please sign in again.", code: "UNAUTHENTICATED" };
   }
@@ -752,7 +780,7 @@ export async function getLearningPlanQuota(): Promise<LearningPlanQuotaResult> {
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) {
     return { error: "Your session has expired. Please sign in again.", code: "UNAUTHENTICATED" };
   }
@@ -781,7 +809,7 @@ export async function setTrackItemStatus(
   status: "To do" | "In progress" | "Done"
 ): Promise<ActionResult> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) return { error: "Unable to update this step." };
   const parsedStatus = statusSchema.safeParse(status);
@@ -816,7 +844,7 @@ export async function setTrackItemStatus(
 
 export async function deleteTrack(id: string): Promise<ActionResult> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) return { error: "Unable to delete this track." };
   // Phases and items cascade via on delete cascade.
@@ -834,7 +862,7 @@ export async function setTrackStatus(
   status: "In progress" | "Completed" | "On hold"
 ): Promise<ActionResult> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) return { error: "Unable to update this track." };
   const parsedStatus = z.enum(["In progress", "Completed", "On hold"]).safeParse(status);
@@ -867,7 +895,7 @@ export async function rescheduleTrackItems(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
 
   if (!idSchema.safeParse(trackId).success) {
@@ -1072,7 +1100,7 @@ export async function createTrackItem(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
 
   if (
@@ -1148,7 +1176,7 @@ export async function updateTrackItem(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) {
     return { error: "Unable to update this step." };
@@ -1214,7 +1242,7 @@ export async function deleteTrackItem(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) {
     return { error: "Unable to remove this step." };
@@ -1262,7 +1290,7 @@ export async function moveTrackItem(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) {
     return { error: "Unable to move this step." };
@@ -1305,7 +1333,7 @@ export async function moveTrackItemToPhase(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success || !idSchema.safeParse(phaseId).success) {
     return { error: "Unable to move this step." };
@@ -1345,7 +1373,7 @@ export async function createTrackPhase(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(trackId).success) {
     return { error: "Unable to add this phase." };
@@ -1408,7 +1436,7 @@ export async function updateTrackPhase(
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) {
     return { error: "Unable to update this phase." };
@@ -1467,7 +1495,7 @@ export async function deleteTrackPhase(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
   if (!user) return { error: "Your session has expired. Please sign in again." };
   if (!idSchema.safeParse(id).success) {
     return { error: "Unable to remove this phase." };

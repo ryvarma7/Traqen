@@ -43,6 +43,10 @@ export type EnrichmentStep = {
   index: number;
   title: string;
   objective: string;
+  /** Scheduled day (YYYY-MM-DD), when the plan has one. Context only. */
+  date?: string | null;
+  /** Estimated single-session minutes, when the outline gave one. */
+  minutes?: number | null;
 };
 
 /** Everything the enrichment stage needs to know about one phase. */
@@ -50,6 +54,8 @@ export type EnrichmentPhase = {
   title: string;
   description: string | null;
   steps: EnrichmentStep[];
+  /** Total steps in the whole phase, so a batch knows its place in a long phase. */
+  stepCount?: number;
 };
 
 export type EnrichmentContext = {
@@ -119,6 +125,8 @@ export function planEnrichmentBatches(
       title: item.title,
       // The outline's objective is the seed the instruction is written from.
       objective: item.description ?? item.title,
+      date: item.absolute_date ?? null,
+      minutes: item.estimated_minutes ?? null,
     }));
 
     for (let start = 0; start < steps.length; start += batchSize) {
@@ -133,6 +141,27 @@ export function planEnrichmentBatches(
 }
 
 /**
+ * Picks the batches that still need a second attempt after the concurrent
+ * pass: a call that was rejected after the first one failed on the provider
+ * side, or one that answered with no usable entries. A batch that answered
+ * with some usable entries is not retried, so a retry never spends time on
+ * work already done.
+ */
+export function retryableBatches<T>(
+  batches: EnrichmentBatch[],
+  results: Array<PromiseSettledResult<T | null>>
+): EnrichmentBatch[] {
+  const retry: EnrichmentBatch[] = [];
+  batches.forEach((batch, index) => {
+    const result = results[index];
+    if (!result || result.status === "rejected" || result.value === null) {
+      retry.push(batch);
+    }
+  });
+  return retry;
+}
+
+/**
  * Builds the two chat messages one phase's enrichment runs on.
  *
  * The course is already decided, so the system message is a writing brief
@@ -144,11 +173,16 @@ export function buildEnrichMessages(
   context: EnrichmentContext
 ): LearningPlanMessages {
   const steps = context.phase.steps
-    .map(
-      (step) =>
-        `${step.index}. ${oneLine(step.title)}\n   ${oneLine(step.objective)}`
-    )
+    .map((step) => {
+      const meta = [
+        step.date ? `date ${step.date}` : null,
+        step.minutes ? `${step.minutes} min` : null,
+      ].filter(Boolean);
+      const suffix = meta.length > 0 ? `  [${meta.join(", ")}]` : "";
+      return `${step.index}. ${oneLine(step.title)}${suffix}\n   ${oneLine(step.objective)}`;
+    })
     .join("\n");
+  const phaseStepCount = context.phase.stepCount ?? context.phase.steps.length;
 
   const system = [
     "You are an expert technical mentor. A course plan has already been designed and you are writing the detailed instructions for its steps.",
@@ -161,6 +195,7 @@ export function buildEnrichMessages(
     "(2) WHAT to do, concretely: the inputs, tools, files or material involved.",
     "(3) DONE: the observable evidence that the step is finished.",
     "(4) CHECK: a self-check that proves understanding, such as a question to answer, an edge case to test, or a failure to reproduce on purpose.",
+    "Keep each description to 60 to 120 words. Do not restate the title; open directly with why the step matters. Do not mention step numbers, dates or how long the step takes, and do not repeat a resource already given for another step.",
     "Plain text only. No markdown, no bullet characters, no code blocks, no headings, and no labels such as \"Why:\" or \"What to do:\" in front of the sentences.",
     "",
     "RESOURCES",
@@ -193,6 +228,7 @@ export function buildEnrichMessages(
     `OVERVIEW: ${oneLine(context.trackDescription ?? "") || "not given"}`,
     `PHASE: ${oneLine(context.phase.title)}`,
     `PHASE GOAL: ${oneLine(context.phase.description ?? "") || "not given"}`,
+    `PHASE STEPS TOTAL: ${phaseStepCount}`,
     "STEPS:",
     steps,
     "END COURSE PLAN",

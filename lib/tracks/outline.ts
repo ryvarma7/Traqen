@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   extractJsonObject,
+  fenceGuard,
   generatedDatesAreInRange,
   normalizeGeneratedDates,
   oneLine,
@@ -42,6 +43,29 @@ export type OutlineResult =
 export function availableDays(input: LearningPlanInput): number | null {
   if (!input.endDate) return null;
   return diffDaysISO(input.startDate, input.endDate) + 1;
+}
+
+/**
+ * The step count the outline prompt asks the model to aim for.
+ *
+ * The window still decides the shape, but without a hint the model either
+ * writes a thin course for a long window or packs too much into a short
+ * one. The range widens with the window and is always capped at the hard
+ * step ceiling, so the hint can never ask for more than the validator
+ * accepts.
+ */
+export function outlineStepBudget(
+  input: LearningPlanInput
+): { low: number; high: number } {
+  const days = availableDays(input);
+  if (days === null) {
+    const low = 8;
+    const high = 40;
+    return { low, high: Math.min(high, LEARNING_PLAN_LIMITS.maxItems) };
+  }
+  const low = Math.max(3, Math.min(LEARNING_PLAN_LIMITS.maxItems, Math.round(days * 0.28)));
+  const high = Math.max(low, Math.min(LEARNING_PLAN_LIMITS.maxItems, Math.round(days * 0.85)));
+  return { low, high };
 }
 
 /* ── The outline shape ─────────────────────────────────────────────────── */
@@ -197,6 +221,7 @@ export function buildOutlineMessages(
   const today = options.today ?? todayISO();
   const hasEndDate = Boolean(input.endDate);
   const days = availableDays(input);
+  const budget = outlineStepBudget(input);
 
   const system = [
     "You are an expert curriculum architect and technical mentor. You design detailed, realistic, self-directed course plans that a learner can execute end to end without asking for further guidance.",
@@ -213,6 +238,7 @@ export function buildOutlineMessages(
     hasEndDate
       ? `AVAILABLE DAYS: ${days} (counting both the start and the end date)`
       : "AVAILABLE DAYS: derive the course length from the timeframe in the USER INPUT block; if that timeframe is missing or ambiguous, plan a 30-day course.",
+    `STEP BUDGET: aim for roughly ${budget.low} to ${budget.high} steps in total. Fewer is fine when the topic is small; never exceed ${LEARNING_PLAN_LIMITS.maxItems}.`,
     "",
     "TOP-LEVEL FIELDS",
     "- track_title: a specific, recognisable course title that names both the topic and the outcome, for example \"Ship a tested HTTP API with TypeScript\". Never use a generic title such as \"Learning plan\" or \"Course plan\".",
@@ -234,7 +260,12 @@ export function buildOutlineMessages(
       ? "- objective: one short sentence naming what the learner does and what it produces. Plain text only, no markdown, no bullet characters."
       : "- objective: one short sentence, about fifteen to twenty words, naming what the learner concretely does and the artefact or observable result it produces. Be specific about the inputs, tools or material involved, because this sentence is the seed the step's full instructions are written from later. Keep it short: the full instruction is written separately, and a long objective here makes the whole plan too slow to generate. Plain text only, no markdown, no bullet characters, no code blocks.",
     "- Every phase contains at least one step that produces a tangible artefact: code, notes, a diagram, a dataset, a written summary or a deck.",
+    "- No two steps share the same title. Every title starts with a verb and names its particular artefact or subject, so a later step is never just a repeat of an earlier one.",
     "- expected_minutes: a realistic single-session estimate in minutes, an integer from 15 to 240 (most steps 45–120).",
+    "",
+    "SPECIFICATIONS",
+    "- Treat the specifications as a checklist. Every requirement, project, reading, checkpoint or constraint the learner wrote becomes at least one step, and the steps say so explicitly.",
+    "- When the specifications and the topic disagree, the specifications win for what is covered; the topic is the subject they sit in.",
     "",
     "SCHEDULING",
     "- Schedule every step on a day. The plan covers the whole window and does not bunch up at the start.",
@@ -243,6 +274,7 @@ export function buildOutlineMessages(
     "- Put the heavier build work in the middle and leave the last two or three days for consolidation, review and the capstone. The final phase ends on or before the end date.",
     "- Use spaced repetition: schedule a short consolidation step two to four days after the phase that introduced a major concept.",
     "- Steps are listed in increasing date order, and the order of the phases and of the steps inside a phase matches the calendar.",
+    "- A step is never dated before an earlier step in the list: its date is on or after the date of the step listed before it, and phases never overlap on the calendar unless a later phase is explicitly revision.",
     "- Each step fits a single study session of roughly 45 to 120 minutes.",
     "",
     "DATE RULES",
@@ -290,7 +322,7 @@ export function buildOutlineMessages(
     "",
     "BEGIN USER INPUT",
     `TOPIC: ${oneLine(input.topic)}`,
-    `SPECIFICATIONS: ${oneLine(input.specs) || "none given"}`,
+    `SPECIFICATIONS: ${fenceGuard(input.specs, "USER INPUT") || "none given"}`,
     `TIMEFRAME: ${oneLine(input.timeframe) || "none given"}`,
     "END USER INPUT",
     "",

@@ -55,6 +55,19 @@ export function oneLine(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }
 
+/**
+ * Neutralizes any line in untrusted text that would close or reopen the
+ * fence it sits inside, while keeping the text's own line breaks. The
+ * specifications box often holds a multi-line syllabus, so it must not be
+ * flattened by `oneLine`, and it must not be able to end the block early.
+ */
+export function fenceGuard(value: string, label: string): string {
+  const marker = new RegExp(`\\b(?:BEGIN|END)\\s+${label}\\b`, "gi");
+  return value
+    .replace(/\r\n?/g, "\n")
+    .replace(marker, (match) => `[fenced] ${match}`);
+}
+
 /* ── Shared validated shape ────────────────────────────────────────────── */
 
 const isoDate = dateOnlySchema.nullable();

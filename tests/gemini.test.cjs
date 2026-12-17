@@ -401,3 +401,93 @@ test("the request body carries the thinking level and JSON mime type", () => {
   assert.deepEqual(body.systemInstruction, { parts: [{ text: "contract" }] });
   assert.deepEqual(body.contents, [{ role: "user", parts: [{ text: "hi" }] }]);
 });
+
+test("Gemini client honours Retry-After seconds on a 429 response", async () => {
+  configureEnvironment();
+  const originalFetch = global.fetch;
+  const originalNow = Date.now;
+  let calls = 0;
+  let sleeps = [];
+  const originalSetTimeout = global.setTimeout;
+  // Shorten real waits (including the request's abort timer) so the test is
+  // fast; record the delay the retry asked for.
+  global.setTimeout = (fn, ms) => {
+    // Skip the abort timer; run every backoff immediately and record it.
+    if (ms === 5000) return 0;
+    sleeps.push(ms);
+    return originalSetTimeout(fn, 0);
+  };
+
+  global.fetch = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return {
+        ok: false,
+        status: 429,
+        headers: { get: (name) => (name.toLowerCase() === "retry-after" ? "3" : null) },
+        json: async () => ({}),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [
+          { content: { parts: [{ text: '{"ok":true}' }] }, finishReason: "STOP" },
+        ],
+      }),
+    };
+  };
+
+  try {
+    assert.equal(await generateGeminiText("planner prompt", { timeoutMs: 5000 }), '{"ok":true}');
+    assert.equal(calls, 2);
+    assert.ok(sleeps.includes(3000), `expected a 3000ms backoff, saw ${JSON.stringify(sleeps)}`);
+  } finally {
+    global.fetch = originalFetch;
+    global.setTimeout = originalSetTimeout;
+    Date.now = originalNow;
+  }
+});
+
+test("Gemini client caps an absurd Retry-After rather than waiting past its timeout", async () => {
+  configureEnvironment();
+  const originalFetch = global.fetch;
+  const delays = [];
+  const originalSetTimeout = global.setTimeout;
+  global.setTimeout = (fn, ms) => {
+    if (ms === 30000) return 0;
+    delays.push(ms);
+    return originalSetTimeout(fn, 0);
+  };
+  let calls = 0;
+
+  global.fetch = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return {
+        ok: false,
+        status: 429,
+        headers: { get: () => "3600" },
+        json: async () => ({}),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [
+          { content: { parts: [{ text: '{"ok":true}' }] }, finishReason: "STOP" },
+        ],
+      }),
+    };
+  };
+
+  try {
+    assert.equal(await generateGeminiText("planner prompt", { timeoutMs: 30000 }), '{"ok":true}');
+    assert.ok(delays.some((ms) => ms > 0 && ms <= 10000), `expected capped delay, saw ${JSON.stringify(delays)}`);
+  } finally {
+    global.fetch = originalFetch;
+    global.setTimeout = originalSetTimeout;
+  }
+});

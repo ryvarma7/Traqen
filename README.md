@@ -59,8 +59,16 @@ with the server-only `GEMINI_API_KEY` and the model id in `GEMINI_MODEL`
 - **How big a plan gets is the model's decision inside a safe envelope.** A
   course can use up to 20 phases, 24 steps per phase, and 160 steps total. The
   window and the work the topic actually covers still decide the shape inside
-  those limits. The cap protects provider cost and keeps the two-stage action
-  below its platform timeout.
+  those limits; the outline prompt carries a `STEP BUDGET` range scaled to the
+  window (capped at 160) so the model neither under-fills a long window nor
+  over-packs a short one. The cap protects provider cost and keeps the
+  two-stage action below its platform timeout.
+- **A failed enrichment batch gets one bounded second pass.** After the
+  concurrent enrichment pass, batches that came back empty or failed are
+  retried once, only when more than one enrichment timeout remains in the
+  budget. The enrichment prompt also receives each step's date and estimate
+  as context and asks for 60–120 word instructions that do not restate the
+  title.
 - **A phase of any size is still written in full.** The enrichment writes a
   phase's steps in batches of twelve (`ENRICHMENT_BATCH_STEPS`), so a phase
   with more steps than one call can carry is written by several parallel calls

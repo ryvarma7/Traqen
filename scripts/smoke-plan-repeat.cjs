@@ -20,8 +20,8 @@ const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const runs = Number(process.argv[2] || 3);
 
-for (const line of fs.readFileSync(path.join(root, ".env.local"), "utf8").split("\n")) {
-  const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
+for (const line of fs.readFileSync(path.join(root, ".env.local"), "utf8").split(/\r?\n/)) {
+  const match = line.match(/^([A-Z0-9_]+)=(.*?)\r?$/);
   // A real environment variable wins over .env.local.
   if (match && process.env[match[1]] === undefined) {
     process.env[match[1]] = match[2];
@@ -56,7 +56,14 @@ function loadTs(relative) {
 const { generateGeminiText } = loadTs("lib/gemini.ts");
 const { learningPlanInputSchema, trackSchema } = loadTs("lib/tracks/contract.ts");
 const { buildOutlineMessages, parseOutline } = loadTs("lib/tracks/outline.ts");
-const { buildEnrichMessages, mergeEnrichment, parseEnrichment } = loadTs("lib/tracks/enrich.ts");
+const {
+  buildEnrichMessages,
+  mergeEnrichment,
+  parseEnrichment,
+  planEnrichmentBatches,
+  retryableBatches,
+  ENRICHMENT_BATCH_STEPS,
+} = loadTs("lib/tracks/enrich.ts");
 
 // The same budgets the action uses.
 const OUTLINE_TIMEOUT_MS = 160_000;
@@ -103,45 +110,72 @@ async function runOutline() {
 }
 
 async function runEnrichment(outline) {
-  const briefs = outline.phases.map((phase) => ({
-    title: phase.title,
-    description: phase.description,
-    steps: phase.items.map((item, index) => ({
-      index,
-      title: item.title,
-      objective: item.description ?? item.title,
-    })),
+  const batches = planEnrichmentBatches(outline, ENRICHMENT_BATCH_STEPS);
+  const briefs = batches.map((batch) => ({
+    phaseIndex: batch.phaseIndex,
+    indexes: batch.steps.map((step) => step.index),
+    brief: {
+      title: outline.phases[batch.phaseIndex].title,
+      description: outline.phases[batch.phaseIndex].description ?? null,
+      stepCount: outline.phases[batch.phaseIndex].items.length,
+      steps: batch.steps,
+    },
   }));
 
+  const writeBatch = async (entry, index) => {
+    if (index > 0) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, ENRICH_STAGGER_MS * (index % 8))
+      );
+    }
+    try {
+      const { system, user } = buildEnrichMessages({
+        trackTitle: outline.track_title,
+        trackDescription: outline.description ?? null,
+        topic: input.topic,
+        phase: entry.brief,
+      });
+      const raw = await generateGeminiText(user, {
+        system,
+        thinkingLevel: "MINIMAL",
+        timeoutMs: ENRICH_TIMEOUT_MS,
+      });
+      const parsed = parseEnrichment(raw);
+      if (!parsed.ok) return null;
+      const allowed = new Set(entry.indexes);
+      return new Map([...parsed.steps].filter(([stepIndex]) => allowed.has(stepIndex)));
+    } catch {
+      return null;
+    }
+  };
+
   const started = Date.now();
-  const results = await Promise.all(
-    briefs.map(async (phase, index) => {
-      if (index > 0) {
-        await new Promise((resolve) => setTimeout(resolve, ENRICH_STAGGER_MS * index));
-      }
-      try {
-        const { system, user } = buildEnrichMessages({
-          trackTitle: outline.track_title,
-          trackDescription: outline.description ?? null,
-          topic: input.topic,
-          phase,
-        });
-        const raw = await generateGeminiText(user, {
-          system,
-          thinkingLevel: "MINIMAL",
-          timeoutMs: ENRICH_TIMEOUT_MS,
-        });
-        const parsed = parseEnrichment(raw);
-        return parsed.ok ? parsed.steps : null;
-      } catch {
-        return null;
-      }
-    })
-  );
+  const results = await Promise.all(briefs.map((entry, index) => writeBatch(entry, index)));
+
+  const retry = retryableBatches(batches, results);
+  if (retry.length > 0) {
+    const retryIndexes = retry.map((batch) => batches.indexOf(batch));
+    const retryResults = await Promise.all(
+      retry.map((batch, index) => writeBatch(briefs[retryIndexes[index]], index))
+    );
+    retryIndexes.forEach((originalIndex, index) => {
+      results[originalIndex] = retryResults[index];
+    });
+  }
+
+  const perPhase = outline.phases.map(() => new Map());
+  briefs.forEach((entry, index) => {
+    const value = results[index];
+    if (!value) return;
+    for (const [stepIndex, step] of value) perPhase[entry.phaseIndex].set(stepIndex, step);
+  });
 
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  const { track, failedPhases } = mergeEnrichment(outline, results);
-  return { track, failedPhases, seconds };
+  const { track, failedPhases } = mergeEnrichment(
+    outline,
+    perPhase.map((steps) => (steps.size > 0 ? steps : null))
+  );
+  return { track, failedPhases, seconds, batches: briefs.length, retried: retry.length };
 }
 
 (async () => {
@@ -159,7 +193,7 @@ async function runEnrichment(outline) {
           (total, phase) => total + phase.items.length,
           0
         );
-        outcome = `OK — ${validated.data.phases.length} phases, ${steps} steps, ${enriched.failedPhases} phases failed to enrich`;
+        outcome = `OK — ${validated.data.phases.length} phases, ${steps} steps, ${enriched.failedPhases} phases failed to enrich (${enriched.batches} batches, ${enriched.retried} retried)`;
         ok += 1;
       } else {
         outcome = `INVALID final validation (${validated.error.issues.length} issues)`;
