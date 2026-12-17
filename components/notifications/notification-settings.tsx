@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ModalShell } from "@/components/shared/modal-shell";
 import { Spinner } from "@/components/shared/spinner";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { haptics } from "@/lib/haptics";
 import { useIsMobile } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
@@ -316,14 +317,14 @@ export function NotificationSettings({
               </div>
               <label className="flex min-h-[44px] items-center justify-between gap-4 px-5 py-2">
                 <span className="text-sm text-foreground">Remind me at</span>
-                <select
+                <Select
                   className={cn(
-                    "focus-ring h-9 rounded-field border border-white/10 bg-white/5 px-2 text-sm text-foreground",
+                    "w-36",
                     !active && "opacity-50"
                   )}
                   disabled={!active}
                   aria-label="Remind me at"
-                  value={prefs.remind_hour}
+                  value={String(prefs.remind_hour)}
                   onChange={(event) =>
                     queueSave({ ...prefsRef.current, remind_hour: Number(event.target.value) })
                   }
@@ -333,18 +334,18 @@ export function NotificationSettings({
                       {option.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="flex min-h-[44px] items-center justify-between gap-4 px-5 py-2 pb-4">
                 <span className="text-sm text-foreground">Lead time</span>
-                <select
+                <Select
                   className={cn(
                     "focus-ring h-9 rounded-field border border-white/10 bg-white/5 px-2 text-sm text-foreground",
                     !active && "opacity-50"
                   )}
                   disabled={!active}
                   aria-label="Lead time"
-                  value={prefs.lead_days}
+                  value={String(prefs.lead_days)}
                   onChange={(event) =>
                     queueSave({
                       ...prefsRef.current,
@@ -354,7 +355,7 @@ export function NotificationSettings({
                 >
                   <option value={0}>On the due date</option>
                   <option value={1}>1 day before</option>
-                </select>
+                </Select>
               </label>
             </div>
           </div>
