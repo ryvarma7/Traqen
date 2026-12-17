@@ -165,3 +165,38 @@ The Docker build installs dependencies, runs the offline regressions, builds the
 app, and removes development dependencies. The runtime runs as a non-root user.
 The runtime environment's Supabase origin must match the build-time origin so
 the Content Security Policy and embedded public configuration stay aligned.
+
+## Push notifications
+
+Deadline reminders (tasks, job applications, hackathons and learning-track
+steps) are delivered with standard Web Push: `public/sw.js` handles `push`,
+`notificationclick` and `pushsubscriptionchange`; subscriptions and preferences
+live in the `push_subscriptions`, `notification_preferences` and
+`notification_deliveries` tables created by `supabase/schema.sql` (or the
+repeat-safe `supabase/schema-migrations.sql` for existing databases).
+
+Environment (local `.env.local` and Vercel):
+
+- `NEXT_PUBLIC_VAPID_PUBLIC_KEY` — public VAPID key, embedded in the client.
+- `VAPID_PRIVATE_KEY` — server-only, never `NEXT_PUBLIC_`.
+- `VAPID_SUBJECT` — `mailto:` contact address.
+- `SUPABASE_SERVICE_ROLE_KEY` — server-only; used only by the dispatch route.
+- `CRON_SECRET` — Bearer token required by `/api/notifications/dispatch`.
+
+Generate VAPID keys once with
+`node -e "console.log(require('web-push').generateVAPIDKeys())"`. Changing the
+public key invalidates every existing subscription.
+
+Scheduler: the dispatch route is stateless, idempotent (unique delivery row,
+claim-before-send) and catches up missed dates, so any of these work:
+
+1. Primary — an external 1-minute job (e.g. cron-job.org) calling
+   `GET https://traqentrack.vercel.app/api/notifications/dispatch` with
+   `Authorization: Bearer <CRON_SECRET>`.
+2. Backup — Supabase `pg_cron` + `pg_net` issuing the same request every minute.
+3. Safety net — the daily `0 4 * * *` cron in `vercel.json` (Vercel Hobby
+   rejects sub-daily schedules).
+
+Users enable notifications from the profile menu → Notifications; permission is
+only requested from that click, and the toggle stays off if the browser reports
+permission as blocked.
