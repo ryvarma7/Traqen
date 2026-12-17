@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronUp, LogOut, PenLine } from "lucide-react";
+import { Bell, ChevronUp, LogOut, PenLine } from "lucide-react";
 import { logOut } from "@/lib/actions/auth";
 import { haptics } from "@/lib/haptics";
 import { useIsMobile } from "@/lib/hooks";
 import { useProfile } from "@/lib/profile-store";
 import { ModalShell } from "@/components/shared/modal-shell";
+import { NotificationSettings } from "@/components/notifications/notification-settings";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -32,6 +33,7 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
   const { username, openRename } = useProfile();
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
+  const [notificationsOpen, setNotificationsOpen] = React.useState(false);
   const rootRef = React.useRef<HTMLDivElement>(null);
   const isRail = variant === "rail";
 
@@ -59,6 +61,10 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
   }, [open, isMobile]);
 
   const close = React.useCallback(() => setOpen(false), []);
+  const openNotifications = React.useCallback(() => {
+    setOpen(false);
+    setNotificationsOpen(true);
+  }, []);
 
   return (
     <div className={cn("relative", isRail && "w-full")} ref={rootRef}>
@@ -119,7 +125,12 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
                   : "right-0 top-full mt-2 w-72 origin-top-right"
               )}
             >
-              <MenuItems username={username} onClose={close} onRename={openRename} />
+              <MenuItems
+                username={username}
+                onClose={close}
+                onRename={openRename}
+                onNotifications={openNotifications}
+              />
             </motion.div>
           )}
         </AnimatePresence>
@@ -128,10 +139,20 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
       {isMobile && (
         <ModalShell open={open} onClose={close} variant="sheet">
           <div className="pb-safe-sm px-2 pt-1">
-            <MenuItems username={username} onClose={close} onRename={openRename} />
+            <MenuItems
+              username={username}
+              onClose={close}
+              onRename={openRename}
+              onNotifications={openNotifications}
+            />
           </div>
         </ModalShell>
       )}
+
+      <NotificationSettings
+        open={notificationsOpen}
+        onClose={() => setNotificationsOpen(false)}
+      />
     </div>
   );
 }
@@ -140,10 +161,12 @@ function MenuItems({
   username,
   onClose,
   onRename,
+  onNotifications,
 }: {
   username: string | null;
   onClose: () => void;
   onRename: () => void;
+  onNotifications: () => void;
 }) {
   const [loggingOut, setLoggingOut] = React.useState(false);
 
@@ -181,6 +204,14 @@ function MenuItems({
           haptics.tap();
           onClose();
           onRename();
+        }}
+      />
+      <MenuItem
+        icon={<Bell className="h-4 w-4" />}
+        label="Notifications"
+        onClick={() => {
+          haptics.tap();
+          onNotifications();
         }}
       />
       <MenuItem
