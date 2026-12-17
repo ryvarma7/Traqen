@@ -4,7 +4,10 @@ export type NotificationEventType =
   | "application.follow_up"
   | "hackathon.deadline"
   | "hackathon.follow_up"
-  | "track.step_due";
+  | "track.step_due"
+  | "daily.summary";
+
+export const MAX_REMINDER_OFFSET_DAYS = 30;
 
 export type NotificationPreferences = {
   enabled: boolean;
@@ -12,7 +15,9 @@ export type NotificationPreferences = {
   job_applications: boolean;
   hackathons: boolean;
   track_steps: boolean;
-  lead_days: 0 | 1;
+  daily_summary: boolean;
+  /** Days before the due date to remind on. 0 means on the due date. */
+  reminder_offsets: number[];
   remind_hour: number;
   timezone: string;
 };

@@ -20,6 +20,8 @@ export type RenameMode = "first" | "rename";
 
 interface ProfileState {
   username: string | null;
+  /** Same-origin avatar URL when the Google account has a profile photo. */
+  avatar: string | null;
   /** Set once the first fetch resolves (success or not) so the hub gate
    *  never waits forever on a hung request. */
   loaded: boolean;
@@ -41,6 +43,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   const publicRoute = pathname === "/login" || pathname === "/signup";
   const [profile, setProfile] = React.useState<ProfileState>({
     username: null,
+    avatar: null,
     loaded: false,
   });
   const [renameOpen, setRenameOpen] = React.useState(false);
@@ -50,7 +53,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   // section change. Clear the previous user's display state on logout.
   React.useEffect(() => {
     setRenameOpen(false);
-    setProfile({ username: null, loaded: publicRoute });
+    setProfile({ username: null, avatar: null, loaded: publicRoute });
     if (publicRoute) return;
 
     let active = true;
@@ -62,11 +65,12 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
           cache: "no-store", signal: controller.signal,
         });
         const data = (await res.json().catch(() => null)) as
-          | { username?: string | null }
+          | { username?: string | null; avatar?: string | null }
           | null;
         if (active && res.ok) {
           setProfile({
             username: typeof data?.username === "string" ? data.username : null,
+            avatar: typeof data?.avatar === "string" ? data.avatar : null,
             loaded: true,
           });
         }

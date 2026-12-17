@@ -13,6 +13,7 @@ const prefs = (over) => ({
   ...DEFAULT_NOTIFICATION_PREFERENCES,
   timezone: IST,
   remind_hour: 9,
+  daily_summary: false,
   ...over,
 });
 
@@ -92,14 +93,14 @@ test("leadDays 1 fires the previous day with the tomorrow title", () => {
   const drafts = collectDueNotifications(
     baseInput({
       tasks: [dueTask({ due_date: "2026-12-19" })],
-      prefs: prefs({ lead_days: 1 }),
+      prefs: prefs({ reminder_offsets: [0, 1] }),
       now: new Date("2026-12-18T03:30:00Z"),
     })
   );
   assert.equal(drafts.length, 1);
   assert.equal(drafts[0].scheduledDate, "2026-12-18");
   assert.equal(drafts[0].title, "Task due tomorrow");
-  assert.equal(drafts[0].dedupeKey, "task.due:t1:2026-12-19");
+  assert.equal(drafts[0].dedupeKey, "task.due:t1:2026-12-19:1d");
 });
 
 test("overdue catch-up fires at 02:00 local before remind_hour", () => {
@@ -128,7 +129,7 @@ test("future item with leadDays 1 fires on its scheduled morning", () => {
   const before = collectDueNotifications(
     baseInput({
       tasks: [dueTask({ due_date: "2026-12-20" })],
-      prefs: prefs({ lead_days: 1 }),
+      prefs: prefs({ reminder_offsets: [0, 1] }),
       now: new Date("2026-12-18T03:30:00Z"),
     })
   );
@@ -276,13 +277,13 @@ test("tomorrow and overdue variants for non-task events", () => {
           target_date: "2026-12-19",
         },
       ],
-      prefs: prefs({ lead_days: 1 }),
+      prefs: prefs({ reminder_offsets: [0, 1] }),
       now: new Date("2026-12-18T03:30:00Z"),
     })
   );
   const byKey = Object.fromEntries(leadDrafts.map((d) => [d.dedupeKey, d]));
-  assert.equal(byKey["application.deadline:a1:2026-12-19"].title, "Application deadline tomorrow");
-  assert.equal(byKey["track.step_due:i1:2026-12-19"].title, "Learning step due tomorrow");
+  assert.equal(byKey["application.deadline:a1:2026-12-19:1d"].title, "Application deadline tomorrow");
+  assert.equal(byKey["track.step_due:i1:2026-12-19:1d"].title, "Learning step due tomorrow");
 
   const overdue = collectDueNotifications(
     baseInput({
@@ -305,7 +306,7 @@ test("on the due date with leadDays 1 the title reads today, not tomorrow", () =
   const drafts = collectDueNotifications(
     baseInput({
       tasks: [dueTask({ due_date: "2026-12-18" })],
-      prefs: prefs({ lead_days: 1 }),
+      prefs: prefs({ reminder_offsets: [0, 1] }),
       now: new Date("2026-12-18T03:30:00Z"),
     })
   );
@@ -319,15 +320,15 @@ test("output is sorted by scheduledDate then dedupeKey", () => {
         dueTask({ id: "t2", due_date: "2026-12-17" }),
         dueTask({ id: "t1", due_date: "2026-12-18" }),
       ],
-      prefs: prefs({ lead_days: 1 }),
+      prefs: prefs({ reminder_offsets: [0, 1] }),
       now: new Date("2026-12-18T03:30:00Z"),
     })
   );
   assert.deepEqual(
     drafts.map((d) => [d.scheduledDate, d.dedupeKey]),
     [
-      ["2026-12-16", "task.due:t2:2026-12-17"],
-      ["2026-12-17", "task.due:t1:2026-12-18"],
+      ["2026-12-17", "task.due:t2:2026-12-17"],
+      ["2026-12-18", "task.due:t1:2026-12-18"],
     ]
   );
 });
@@ -343,4 +344,94 @@ test("pickPending removes already delivered keys", () => {
   const drafts = collectDueNotifications(baseInput({ tasks: [dueTask()] }));
   assert.deepEqual(pickPending(drafts, new Set(["task.due:t1:2026-12-18"])), []);
   assert.equal(pickPending(drafts, new Set(["other"])).length, 1);
+});
+
+test("multiple reminder offsets fire separate reminders per item", () => {
+  const drafts = collectDueNotifications(
+    baseInput({
+      tasks: [dueTask({ due_date: "2026-12-21" })],
+      prefs: prefs({ reminder_offsets: [0, 1, 3] }),
+      now: new Date("2026-12-18T03:30:00Z"), // 3 days before 2026-12-21
+    })
+  );
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].title, "Task due in 3 days");
+  assert.equal(drafts[0].dedupeKey, "task.due:t1:2026-12-21:3d");
+  assert.equal(drafts[0].scheduledDate, "2026-12-18");
+});
+
+test("offset 0 keeps the legacy dedupe key", () => {
+  const drafts = collectDueNotifications(
+    baseInput({
+      tasks: [dueTask()],
+      prefs: prefs({ reminder_offsets: [0] }),
+    })
+  );
+  assert.equal(drafts[0].dedupeKey, "task.due:t1:2026-12-18");
+});
+
+test("each offset uses its own scheduled day", () => {
+  const drafts = collectDueNotifications(
+    baseInput({
+      tasks: [dueTask({ due_date: "2026-12-19" })],
+      prefs: prefs({ reminder_offsets: [0, 1] }),
+      now: new Date("2026-12-17T03:30:00Z"), // 2 days before: only the 1-day offset is tomorrow, nothing due yet
+    })
+  );
+  assert.deepEqual(drafts, []);
+});
+
+
+test("daily summary does not fire before remind_hour", () => {
+  const drafts = collectDueNotifications(
+    baseInput({
+      tasks: [dueTask()],
+      now: new Date("2026-12-18T03:29:00Z"),
+    })
+  );
+  assert.equal(drafts.filter((d) => d.type === "daily.summary").length, 0);
+});
+
+test("daily summary respects daily_summary pref and skips empty days", () => {
+  const disabled = collectDueNotifications(
+    baseInput({
+      tasks: [dueTask()],
+      prefs: prefs({ daily_summary: false }),
+    })
+  );
+  assert.equal(disabled.filter((d) => d.type === "daily.summary").length, 0);
+
+  const empty = collectDueNotifications(baseInput());
+  assert.equal(empty.filter((d) => d.type === "daily.summary").length, 0);
+});
+
+test("daily summary fires once per local date at remind_hour", () => {
+  const drafts = collectDueNotifications(
+    baseInput({
+      prefs: prefs({ daily_summary: true }),
+      tasks: [
+        dueTask({ id: "t1", due_date: "2026-12-17" }),
+        dueTask({ id: "t2", due_date: "2026-12-18" }),
+      ],
+      now: new Date("2026-12-18T03:30:00Z"),
+    })
+  );
+  const summary = drafts.find((d) => d.type === "daily.summary");
+  assert.ok(summary);
+  assert.equal(summary.dedupeKey, "daily.summary:2026-12-18");
+  assert.equal(summary.title, "Daily summary");
+  assert.match(summary.body, /1 overdue/);
+  assert.match(summary.body, /1 due today/);
+  assert.equal(summary.url, "/");
+});
+
+test("daily summary does not fire before remind_hour", () => {
+  const drafts = collectDueNotifications(
+    baseInput({
+      prefs: prefs({ daily_summary: true }),
+      tasks: [dueTask()],
+      now: new Date("2026-12-18T03:29:00Z"),
+    })
+  );
+  assert.equal(drafts.filter((d) => d.type === "daily.summary").length, 0);
 });

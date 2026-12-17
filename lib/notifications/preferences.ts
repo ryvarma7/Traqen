@@ -1,5 +1,8 @@
 import { z } from "zod";
-import type { NotificationPreferences } from "@/lib/notifications/types";
+import {
+  MAX_REMINDER_OFFSET_DAYS,
+  type NotificationPreferences,
+} from "@/lib/notifications/types";
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   enabled: true,
@@ -7,10 +10,17 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   job_applications: true,
   hackathons: true,
   track_steps: true,
-  lead_days: 0,
+  daily_summary: true,
+  reminder_offsets: [0],
   remind_hour: 9,
   timezone: "UTC",
 };
+
+const reminderOffsetSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(MAX_REMINDER_OFFSET_DAYS);
 
 /** An IANA name is valid when Intl accepts it as a timezone. */
 export function isValidTimeZone(timeZone: string): boolean {
@@ -29,7 +39,14 @@ export const notificationPreferencesSchema = z.object({
   job_applications: z.boolean(),
   hackathons: z.boolean(),
   track_steps: z.boolean(),
-  lead_days: z.union([z.literal(0), z.literal(1)]),
+  daily_summary: z.boolean(),
+  reminder_offsets: z
+    .array(reminderOffsetSchema)
+    .min(1)
+    .max(MAX_REMINDER_OFFSET_DAYS + 1)
+    .refine((offsets) => new Set(offsets).size === offsets.length, {
+      message: "Duplicate reminder offsets",
+    }),
   remind_hour: z.number().int().min(0).max(23),
   timezone: z.string().min(1).max(64).refine(isValidTimeZone, "Invalid timezone"),
 });
@@ -48,11 +65,27 @@ export function normalizePreferences(
     "job_applications",
     "hackathons",
     "track_steps",
+    "daily_summary",
   ] as const) {
     const value = row[key];
     if (typeof value === "boolean") result[key] = value;
   }
-  if (row.lead_days === 0 || row.lead_days === 1) result.lead_days = row.lead_days;
+  if (Array.isArray(row.reminder_offsets)) {
+    const valid = [
+      ...new Set(
+        row.reminder_offsets.filter(
+          (value): value is number => reminderOffsetSchema.safeParse(value).success
+        )
+      ),
+    ].sort((a, b) => a - b);
+    if (valid.length > 0) result.reminder_offsets = valid;
+  } else if (typeof (row as { lead_days?: unknown }).lead_days === "number") {
+    // Rows written before reminder_offsets existed: 0 meant due date, 1 meant
+    // one day before (kept alongside the due-date reminder).
+    const legacy = (row as { lead_days: number }).lead_days;
+    if (legacy === 1) result.reminder_offsets = [0, 1];
+    else if (legacy === 0) result.reminder_offsets = [0];
+  }
   if (
     typeof row.remind_hour === "number" &&
     Number.isInteger(row.remind_hour) &&

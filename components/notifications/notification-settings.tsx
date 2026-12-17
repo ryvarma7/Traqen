@@ -32,6 +32,17 @@ const NOTIFICATION_CATEGORIES = [
   { key: "job_applications", label: "Application deadlines & follow-ups" },
   { key: "hackathons", label: "Hackathon deadlines & follow-ups" },
   { key: "track_steps", label: "Learning step due dates" },
+  { key: "daily_summary", label: "Daily summary" },
+] as const;
+
+const REMINDER_OFFSET_OPTIONS = [
+  { value: 0, label: "On due date" },
+  { value: 1, label: "1 day before" },
+  { value: 2, label: "2 days before" },
+  { value: 3, label: "3 days before" },
+  { value: 7, label: "7 days before" },
+  { value: 14, label: "14 days before" },
+  { value: 30, label: "30 days before" },
 ] as const;
 
 const REMIND_HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => ({
@@ -337,27 +348,57 @@ export function NotificationSettings({
                   ))}
                 </Select>
               </label>
-              <label className="flex min-h-[44px] items-center justify-between gap-4 px-5 py-2 pb-4">
-                <span className="text-sm text-foreground">Lead time</span>
-                <Select
-                  className={cn(
-                    "focus-ring h-9 rounded-field border border-white/10 bg-white/5 px-2 text-sm text-foreground",
-                    !active && "opacity-50"
-                  )}
-                  disabled={!active}
-                  aria-label="Lead time"
-                  value={String(prefs.lead_days)}
-                  onChange={(event) =>
-                    queueSave({
-                      ...prefsRef.current,
-                      lead_days: Number(event.target.value) === 1 ? 1 : 0,
-                    })
-                  }
+              <div className="px-5 pb-3 pt-2">
+                <div className="pb-2 text-sm text-foreground">Remind before due</div>
+                <div
+                  role="group"
+                  aria-label="Remind before due"
+                  className="flex flex-wrap gap-2"
                 >
-                  <option value={0}>On the due date</option>
-                  <option value={1}>1 day before</option>
-                </Select>
-              </label>
+                  {REMINDER_OFFSET_OPTIONS.map((option) => {
+                    const checked = prefs.reminder_offsets.includes(option.value);
+                    const lastOne =
+                      active && checked && prefs.reminder_offsets.length === 1;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={checked}
+                        disabled={!active || lastOne}
+                        onClick={() => {
+                          if (!active || lastOne) return;
+                          haptics.toggle(!checked);
+                          const nextOffsets = checked
+                            ? prefsRef.current.reminder_offsets.filter(
+                                (value) => value !== option.value
+                              )
+                            : [...prefsRef.current.reminder_offsets, option.value].sort(
+                                (a, b) => a - b
+                              );
+                          queueSave({
+                            ...prefsRef.current,
+                            reminder_offsets: nextOffsets,
+                          });
+                        }}
+                        className={cn(
+                          "focus-ring min-h-11 rounded-field border px-3 text-xs font-medium transition-colors",
+                          checked
+                            ? "border-white/40 bg-white text-black"
+                            : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground",
+                          (!active || lastOne) && "cursor-not-allowed opacity-50"
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-2xs text-muted-foreground">
+                  Pick one or more. Each chosen day sends a reminder at your
+                  reminder time.
+                </p>
+              </div>
             </div>
           </div>
         )}

@@ -941,11 +941,20 @@ create table if not exists public.notification_preferences (
   job_applications boolean not null default true,
   hackathons boolean not null default true,
   track_steps boolean not null default true,
+  daily_summary boolean not null default true,
   lead_days int not null default 0 check (lead_days in (0,1)),
+  reminder_offsets int[] not null default '{0}',
   remind_hour int not null default 9 check (remind_hour between 0 and 23),
   timezone text not null default 'UTC',
   updated_at timestamptz default now()
 );
+alter table public.notification_preferences
+  add column if not exists daily_summary boolean not null default true;
+alter table public.notification_preferences
+  add column if not exists reminder_offsets int[] not null default '{0}';
+update public.notification_preferences
+  set reminder_offsets = '{0,1}'::int[]
+  where lead_days = 1 and reminder_offsets = '{0}'::int[];
 alter table public.notification_preferences enable row level security;
 drop policy if exists "Users manage own notification preferences" on public.notification_preferences;
 create policy "Users manage own notification preferences"
@@ -974,6 +983,13 @@ revoke all on public.push_subscriptions, public.notification_preferences,
 grant select, insert, update, delete on public.push_subscriptions to authenticated;
 grant select, insert, update on public.notification_preferences to authenticated;
 grant select on public.notification_deliveries to authenticated;
+grant select, insert, update, delete on public.push_subscriptions to service_role;
+grant select on public.notification_preferences to service_role;
+grant select, insert, update, delete on public.notification_deliveries to service_role;
+grant select on public.tasks to service_role;
+grant select on public.job_applications to service_role;
+grant select on public.hackathons to service_role;
+grant select on public.track_items to service_role;
 
 -- One browser endpoint belongs to the account currently signed in on it.
 create or replace function public.register_push_subscription(

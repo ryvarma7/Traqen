@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { readProfile } from "@/lib/supabase/profile";
+import { googleAvatarUrl } from "@/lib/profile-avatar";
 
 /** Signed-in user's own display profile. RLS scopes the read to auth.uid(). */
 export async function GET() {
@@ -33,5 +34,8 @@ export async function GET() {
 
   return NextResponse.json({
     username: data.username,
+    avatar: googleAvatarUrl((user.user_metadata as Record<string, unknown> | null) ?? null)
+      ? "/api/profile/avatar"
+      : null,
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

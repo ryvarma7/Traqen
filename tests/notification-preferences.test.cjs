@@ -13,7 +13,8 @@ test("defaults match the spec", () => {
     job_applications: true,
     hackathons: true,
     track_steps: true,
-    lead_days: 0,
+    daily_summary: true,
+    reminder_offsets: [0],
     remind_hour: 9,
     timezone: "UTC",
   });
@@ -26,7 +27,8 @@ test("schema accepts a full valid object", () => {
     job_applications: false,
     hackathons: true,
     track_steps: false,
-    lead_days: 1,
+    daily_summary: false,
+    reminder_offsets: [0, 1, 3, 7],
     remind_hour: 23,
     timezone: "Asia/Kolkata",
   });
@@ -41,10 +43,27 @@ test("schema rejects out-of-range remind_hour", () => {
   assert.equal(parsed.success, false);
 });
 
-test("schema rejects lead_days other than 0 or 1", () => {
+test("schema rejects reminder offsets outside 0-30 days", () => {
+  assert.equal(
+    notificationPreferencesSchema.safeParse({
+      ...DEFAULT_NOTIFICATION_PREFERENCES,
+      reminder_offsets: [0, 31],
+    }).success,
+    false
+  );
+  assert.equal(
+    notificationPreferencesSchema.safeParse({
+      ...DEFAULT_NOTIFICATION_PREFERENCES,
+      reminder_offsets: [-1],
+    }).success,
+    false
+  );
+});
+
+test("schema rejects duplicate reminder offsets", () => {
   const parsed = notificationPreferencesSchema.safeParse({
     ...DEFAULT_NOTIFICATION_PREFERENCES,
-    lead_days: 2,
+    reminder_offsets: [1, 1],
   });
   assert.equal(parsed.success, false);
 });
@@ -74,9 +93,32 @@ test("normalizePreferences discards invalid fields and keeps valid ones", () => 
   );
 });
 
-test("normalizePreferences drops an invalid timezone and bad lead_days", () => {
+test("normalizePreferences drops an invalid timezone and bad offsets", () => {
   assert.deepEqual(
-    normalizePreferences({ lead_days: 4, timezone: "Not/AZone", enabled: false }),
+    normalizePreferences({ reminder_offsets: [0, 99], timezone: "Not/AZone", enabled: false }),
     { ...DEFAULT_NOTIFICATION_PREFERENCES, enabled: false }
   );
+});
+
+test("normalizePreferences sorts and dedupes reminder offsets", () => {
+  assert.deepEqual(
+    normalizePreferences({ reminder_offsets: [7, 0, 3, 0] }).reminder_offsets,
+    [0, 3, 7]
+  );
+});
+
+test("normalizePreferences migrates legacy lead_days rows", () => {
+  assert.deepEqual(
+    normalizePreferences({ lead_days: 1 }).reminder_offsets,
+    [0, 1]
+  );
+  assert.deepEqual(
+    normalizePreferences({ lead_days: 0 }).reminder_offsets,
+    [0]
+  );
+});
+
+test("normalizePreferences keeps daily_summary boolean", () => {
+  assert.equal(normalizePreferences({ daily_summary: false }).daily_summary, false);
+  assert.equal(normalizePreferences({ daily_summary: "yes" }).daily_summary, true);
 });

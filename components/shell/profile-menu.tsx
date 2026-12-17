@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import Image from "next/image";
 import { Bell, ChevronUp, LogOut, PenLine } from "lucide-react";
 import { logOut } from "@/lib/actions/auth";
 import { haptics } from "@/lib/haptics";
@@ -30,7 +31,10 @@ function avatarLabel(name: string | null) {
  *    no room below the bottom edge of the viewport.
  */
 export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" }) {
-  const { username, openRename } = useProfile();
+  const { username, avatar, openRename } = useProfile();
+  const [avatarFailed, setAvatarFailed] = React.useState(false);
+  React.useEffect(() => setAvatarFailed(false), [avatar]);
+  const showAvatar = Boolean(avatar) && !avatarFailed;
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
@@ -85,11 +89,23 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
       >
         <span
           className={cn(
-            "flex shrink-0 items-center justify-center rounded-full bg-white/10 font-semibold text-foreground",
+            "flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/10 font-semibold text-foreground",
             isRail ? "h-7 w-7 text-xs" : "h-full w-full text-sm"
           )}
         >
-          {avatarLabel(username)}
+          {showAvatar ? (
+            <Image
+              src={avatar as string}
+              alt=""
+              width={isRail ? 28 : 44}
+              height={isRail ? 28 : 44}
+              unoptimized
+              className="h-full w-full object-cover"
+              onError={() => setAvatarFailed(true)}
+            />
+          ) : (
+            avatarLabel(username)
+          )}
         </span>
 
         {isRail && (
