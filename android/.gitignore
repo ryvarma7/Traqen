@@ -12,3 +12,6 @@ keystore.properties
 *.jks
 *.keystore
 store_icon.png
+
+# Release APK artifact copies
+dist/
