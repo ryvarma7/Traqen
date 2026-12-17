@@ -18,6 +18,11 @@ import { usePathname } from "next/navigation";
 
 export type RenameMode = "first" | "rename";
 
+export type InitialProfile = {
+  username: string | null;
+  avatar: string | null;
+};
+
 interface ProfileState {
   username: string | null;
   /** Same-origin avatar URL when the Google account has a profile photo. */
@@ -38,14 +43,25 @@ interface ProfileContextValue extends ProfileState {
 
 const ProfileContext = React.createContext<ProfileContextValue | null>(null);
 
-export function ProfileProvider({ children }: { children: React.ReactNode }) {
+export function ProfileProvider({
+  children,
+  initialProfile,
+}: {
+  children: React.ReactNode;
+  /** Server-read profile from the app layout, so the shell does not need a
+   *  client fetch on entry. Omitted in tests/fallbacks, which keep the fetch. */
+  initialProfile?: InitialProfile | null;
+}) {
   const pathname = usePathname();
   const publicRoute = pathname === "/login" || pathname === "/signup";
-  const [profile, setProfile] = React.useState<ProfileState>({
-    username: null,
-    avatar: null,
-    loaded: false,
-  });
+  const hasInitial = initialProfile !== undefined && initialProfile !== null;
+  const initialUsername = initialProfile?.username ?? null;
+  const initialAvatar = initialProfile?.avatar ?? null;
+  const [profile, setProfile] = React.useState<ProfileState>(() =>
+    initialProfile
+      ? { username: initialUsername, avatar: initialAvatar, loaded: true }
+      : { username: null, avatar: null, loaded: false }
+  );
   const [renameOpen, setRenameOpen] = React.useState(false);
   const [renameMode, setRenameMode] = React.useState<RenameMode>("rename");
 
@@ -53,8 +69,18 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   // section change. Clear the previous user's display state on logout.
   React.useEffect(() => {
     setRenameOpen(false);
-    setProfile({ username: null, avatar: null, loaded: publicRoute });
-    if (publicRoute) return;
+    if (publicRoute) {
+      setProfile({ username: null, avatar: null, loaded: true });
+      return;
+    }
+    if (hasInitial) {
+      // Layout already supplied the profile; keep it across section changes.
+      setProfile((prev) =>
+        prev.loaded ? prev : { username: initialUsername, avatar: initialAvatar, loaded: true }
+      );
+      return;
+    }
+    setProfile({ username: null, avatar: null, loaded: false });
 
     let active = true;
     const controller = new AbortController();
@@ -86,7 +112,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [publicRoute]);
+  }, [publicRoute, hasInitial, initialUsername, initialAvatar]);
 
   const openRename = React.useCallback((mode: RenameMode = "rename") => {
     setRenameMode(mode);

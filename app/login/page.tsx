@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
 import { AuthCard } from "@/components/auth/auth-card";
 import { FormError } from "@/components/auth/form-error";
 import { GoogleIcon } from "@/components/auth/google-icon";
@@ -28,13 +27,7 @@ function LoginContent() {
 
   return (
     <AuthCard title="Log in" subtitle="Welcome back to Traqen.">
-      <motion.form
-        initial={{ opacity: 0, filter: "blur(8px)", scale: 0.98 }}
-        animate={{ opacity: 1, filter: "blur(0px)", scale: 1 }}
-        transition={{ duration: 0.25, ease: "easeOut" }}
-        onSubmit={onSubmit}
-        noValidate
-      >
+      <form className="blur-in" onSubmit={onSubmit} noValidate>
         <FormError message={actionError || error} />
 
         <Button
@@ -47,7 +40,7 @@ function LoginContent() {
           <GoogleIcon className="h-4 w-4" />
           {isSubmitting ? "Opening Google…" : "Continue with Google"}
         </Button>
-      </motion.form>
+      </form>
 
       <p className="mt-6 text-center text-xs text-muted-foreground/70">
         New to Traqen? The same button creates your account — no forms.

@@ -1,12 +1,25 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { GraduationCap, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { ImportTrackModal } from "@/components/tracks/import-track-modal";
-import { ConfirmDialog } from "@/components/tracks/confirm-dialog";
 import { FabPlus } from "@/components/shared/fab-plus";
+import { useEverOpened } from "@/lib/use-ever-opened";
+
+const ImportTrackModal = dynamic(
+  () =>
+    import("@/components/tracks/import-track-modal").then(
+      (mod) => mod.ImportTrackModal
+    ),
+  { ssr: false }
+);
+const ConfirmDialog = dynamic(
+  () =>
+    import("@/components/tracks/confirm-dialog").then((mod) => mod.ConfirmDialog),
+  { ssr: false }
+);
 import { useMotionPreferences } from "@/components/shared/motion-provider";
 import { TrackCard, type TrackCardData } from "@/components/tracks/track-card";
 import { deleteTrack } from "@/lib/actions/tracks";
@@ -50,6 +63,8 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
   const [sort, setSort] = React.useState<SortKey>("next");
   const [pendingDelete, setPendingDelete] = React.useState<TrackCardData | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const importMounted = useEverOpened(importOpen);
+  const confirmMounted = useEverOpened(pendingDelete !== null);
 
   // The mobile tab bar's "+" and the hub's quick-action pill both land here.
   useCreateShortcut(() => setImportOpen(true));
@@ -144,7 +159,9 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
         </div>
 
         <FabPlus label="Create learning plan" onClick={() => setImportOpen(true)} />
-        <ImportTrackModal open={importOpen} onClose={closeImport} resumeReady={resumeReady} />
+        {importMounted && (
+          <ImportTrackModal open={importOpen} onClose={closeImport} resumeReady={resumeReady} />
+        )}
       </div>
     );
   }
@@ -226,21 +243,25 @@ export function TracksView({ tracks }: { tracks: TrackSummary[] }) {
       {/* Floating create button */}
       <FabPlus label="Create learning plan" onClick={() => setImportOpen(true)} />
 
-      <ImportTrackModal open={importOpen} onClose={closeImport} resumeReady={resumeReady} />
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        onClose={() => setPendingDelete(null)}
-        onConfirm={() => pendingDelete && void remove(pendingDelete)}
-        busy={deleting}
-        title="Delete this track?"
-        confirmLabel="Delete track"
-        body={
-          <p>
-            This permanently removes “{pendingDelete?.title}” and all of its
-            phases and steps. This can&apos;t be undone.
-          </p>
-        }
-      />
+      {importMounted && (
+        <ImportTrackModal open={importOpen} onClose={closeImport} resumeReady={resumeReady} />
+      )}
+      {confirmMounted && (
+        <ConfirmDialog
+          open={pendingDelete !== null}
+          onClose={() => setPendingDelete(null)}
+          onConfirm={() => pendingDelete && void remove(pendingDelete)}
+          busy={deleting}
+          title="Delete this track?"
+          confirmLabel="Delete track"
+          body={
+            <p>
+              This permanently removes “{pendingDelete?.title}” and all of its
+              phases and steps. This can&apos;t be undone.
+            </p>
+          }
+        />
+      )}
     </div>
   );
 }

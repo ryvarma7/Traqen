@@ -9,7 +9,16 @@ import { haptics } from "@/lib/haptics";
 import { useIsMobile } from "@/lib/hooks";
 import { useProfile } from "@/lib/profile-store";
 import { ModalShell } from "@/components/shared/modal-shell";
-import { NotificationSettings } from "@/components/notifications/notification-settings";
+import dynamic from "next/dynamic";
+import { useEverOpened } from "@/lib/use-ever-opened";
+
+const NotificationSettings = dynamic(
+  () =>
+    import("@/components/notifications/notification-settings").then(
+      (mod) => mod.NotificationSettings
+    ),
+  { ssr: false }
+);
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -38,6 +47,7 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
+  const notificationsMounted = useEverOpened(notificationsOpen);
   const rootRef = React.useRef<HTMLDivElement>(null);
   const isRail = variant === "rail";
 
@@ -84,7 +94,7 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
           "select-none transition-all",
           isRail
             ? "focus-ring flex w-full items-center gap-2.5 rounded-field px-2 py-2 text-left hover:bg-white/[0.06]"
-            : "flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-sm font-semibold text-foreground hover:border-white/30 hover:bg-white/10 lg:h-9 lg:w-9"
+            : "flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-sm font-semibold text-foreground hover:border-white/30 hover:bg-white/10 lg:h-8 lg:w-8"
         )}
       >
         <span
@@ -165,10 +175,12 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
         </ModalShell>
       )}
 
-      <NotificationSettings
-        open={notificationsOpen}
-        onClose={() => setNotificationsOpen(false)}
-      />
+      {notificationsMounted && (
+        <NotificationSettings
+          open={notificationsOpen}
+          onClose={() => setNotificationsOpen(false)}
+        />
+      )}
     </div>
   );
 }

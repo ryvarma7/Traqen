@@ -1,24 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 
-/** Inline form error that fades/slides in. */
+/** Inline form error that blur-fades in via the shared CSS motion token. */
 export function FormError({ message }: { message: string | null }) {
+  if (!message) return null;
   return (
-    <AnimatePresence>
-      {message && (
-        <motion.p
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.15 }}
-          className={cn("text-xs font-medium text-danger")}
-        >
-          {message}
-        </motion.p>
-      )}
-    </AnimatePresence>
+    <p
+      role="alert"
+      className={cn("blur-in text-xs font-medium text-danger")}
+    >
+      {message}
+    </p>
   );
 }

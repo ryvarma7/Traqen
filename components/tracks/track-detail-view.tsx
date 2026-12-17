@@ -1,18 +1,21 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { motion, MotionConfig } from "framer-motion";
 import { ArrowLeft, Flag, Plus, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useMotionPreferences } from "@/components/shared/motion-provider";
-import { ConfirmDialog } from "@/components/tracks/confirm-dialog";
 import { beginNav } from "@/components/shell/nav-loader";
 import { PhaseAccordion, PhaseTasks } from "@/components/tracks/phase-list";
-import { PhaseSheet } from "@/components/tracks/phase-sheet";
-import { RescheduleSheet } from "@/components/tracks/reschedule-sheet";
-import { StepSheet } from "@/components/tracks/step-sheet";
+import { useEverOpened } from "@/lib/use-ever-opened";
+
+const ConfirmDialog = dynamic(() => import("@/components/tracks/confirm-dialog").then((mod) => mod.ConfirmDialog), { ssr: false });
+const PhaseSheet = dynamic(() => import("@/components/tracks/phase-sheet").then((mod) => mod.PhaseSheet), { ssr: false });
+const RescheduleSheet = dynamic(() => import("@/components/tracks/reschedule-sheet").then((mod) => mod.RescheduleSheet), { ssr: false });
+const StepSheet = dynamic(() => import("@/components/tracks/step-sheet").then((mod) => mod.StepSheet), { ssr: false });
 import { TrackMenu } from "@/components/tracks/track-menu";
 import { TrackPhaseStepper } from "@/components/tracks/track-phase-stepper";
 import { UpNextCard } from "@/components/tracks/up-next-card";
@@ -752,50 +755,62 @@ function Overlays({
   const stepCount = editingPhase
     ? items.filter((item) => item.phase_id === editingPhase.id).length
     : 0;
+  const rescheduleMounted = useEverOpened(rescheduling);
+  const stepMounted = useEverOpened(stepSheet !== null);
+  const phaseMounted = useEverOpened(phaseSheet !== null);
+  const confirmMounted = useEverOpened(confirmingDelete);
 
   return (
     <>
-      <RescheduleSheet
-        open={rescheduling}
-        onClose={onRescheduleClose}
-        trackId={track.id}
-        items={items}
-        onApplied={onRescheduleApplied}
-      />
+      {rescheduleMounted && (
+        <RescheduleSheet
+          open={rescheduling}
+          onClose={onRescheduleClose}
+          trackId={track.id}
+          items={items}
+          onApplied={onRescheduleApplied}
+        />
+      )}
 
-      <StepSheet
-        open={stepSheet !== null}
-        onClose={onStepSheetClose}
-        trackId={track.id}
-        phaseId={
-          stepSheet?.mode === "create" ? stepSheet.phaseId : phases[0]?.id ?? ""
-        }
-        phases={phases}
-        item={stepSheet?.mode === "edit" ? stepSheet.item : null}
-      />
+      {stepMounted && (
+        <StepSheet
+          open={stepSheet !== null}
+          onClose={onStepSheetClose}
+          trackId={track.id}
+          phaseId={
+            stepSheet?.mode === "create" ? stepSheet.phaseId : phases[0]?.id ?? ""
+          }
+          phases={phases}
+          item={stepSheet?.mode === "edit" ? stepSheet.item : null}
+        />
+      )}
 
-      <PhaseSheet
-        open={phaseSheet !== null}
-        onClose={onPhaseSheetClose}
-        trackId={track.id}
-        phase={editingPhase}
-        stepCount={stepCount}
-      />
+      {phaseMounted && (
+        <PhaseSheet
+          open={phaseSheet !== null}
+          onClose={onPhaseSheetClose}
+          trackId={track.id}
+          phase={editingPhase}
+          stepCount={stepCount}
+        />
+      )}
 
-      <ConfirmDialog
-        open={confirmingDelete}
-        onClose={onCancelDelete}
-        onConfirm={onConfirmDelete}
-        busy={deleting}
-        title={`Delete "${track.title}"?`}
-        confirmLabel="Delete track"
-        body={
-          <p>
-            This permanently removes the track and all of its phases and steps.
-            This can&apos;t be undone.
-          </p>
-        }
-      />
+      {confirmMounted && (
+        <ConfirmDialog
+          open={confirmingDelete}
+          onClose={onCancelDelete}
+          onConfirm={onConfirmDelete}
+          busy={deleting}
+          title={`Delete "${track.title}"?`}
+          confirmLabel="Delete track"
+          body={
+            <p>
+              This permanently removes the track and all of its phases and steps.
+              This can&apos;t be undone.
+            </p>
+          }
+        />
+      )}
     </>
   );
 }
