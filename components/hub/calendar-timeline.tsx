@@ -52,12 +52,12 @@ export function CalendarTimeline({
 
   return (
     <section className="panel mb-4 px-4 pt-4 md:px-5" aria-label="Calendar">
-      <header className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-base font-medium tracking-tight text-foreground">
-          <CalendarDays className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 className="flex min-w-0 items-center gap-2 text-base font-medium tracking-tight text-foreground">
+          <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
           Calendar
         </h2>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <SegmentedTabs tabs={TABS.map((t) => ({ ...t }))} value={tab} onChange={setTab} />
           <Link
             href="/calendar"

@@ -11,12 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { deleteNote, saveNote } from "@/lib/actions/notes";
+import { deleteNote, saveNote, setNotePrivacy } from "@/lib/actions/notes";
 import { useCreateShortcut, usePendingCreate } from "@/lib/create-bus";
 import { relativeTime } from "@/lib/dates";
 import { haptics } from "@/lib/haptics";
 import { useIsMobile } from "@/lib/hooks";
-import { updateNotePrivacy } from "@/lib/notes-privacy";
 import { FabPlus } from "@/components/shared/fab-plus";
 import type { NoteListItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -130,7 +129,7 @@ export function NotesView({ notes }: { notes: NoteListItem[] }) {
 
     let error: string | undefined;
     try {
-      const result = await updateNotePrivacy(note.id, next);
+      const result = await setNotePrivacy(note.id, next);
       error = result.error;
     } catch {
       error = "Unable to update note visibility.";

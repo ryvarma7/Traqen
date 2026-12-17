@@ -2,7 +2,7 @@
 // HTML, RSC payloads, and Supabase API calls are never cached because they can
 // contain private, user-specific data.
 
-const CACHE_NAME = "traqen-static-v3";
+const CACHE_NAME = "traqen-static-v4";
 
 self.addEventListener("install", (event) => {
   // Precache nothing specific; static assets are cached on first visit.
@@ -48,7 +48,31 @@ self.addEventListener("fetch", (event) => {
     /\.(?:css|js|woff2?|png|svg|ico)$/.test(url.pathname);
   if (!isStaticAsset) return;
 
-  // Static assets: network-first, cache only successful static responses.
+  // Hashed build assets never change under the same URL, so serve them from
+  // cache first: repeat launches and navigations skip the network entirely.
+  const isImmutableAsset = url.pathname.startsWith("/_next/static/");
+  if (isImmutableAsset) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request)
+          .then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              event.waitUntil(
+                caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
+              );
+            }
+            return response;
+          })
+          .catch(() => Response.error());
+      })
+    );
+    return;
+  }
+
+  // Other static assets (icons, svg artwork): network-first, cache only
+  // successful static responses.
   event.respondWith(
     fetch(request)
       .then((response) => {

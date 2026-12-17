@@ -9,7 +9,7 @@ import { ColorDot } from "@/components/notes/color-dot";
 import { SegmentedTabs } from "@/components/hub/segmented-tabs";
 import { relativeTime } from "@/lib/dates";
 import { haptics } from "@/lib/haptics";
-import { updateNotePrivacy } from "@/lib/notes-privacy";
+import { setNotePrivacy } from "@/lib/actions/notes";
 
 export type NotePreview = {
   id: string;
@@ -52,7 +52,7 @@ export function NotesCarousel({ notes }: { notes: NotePreview[] }) {
 
     let error: string | undefined;
     try {
-      const result = await updateNotePrivacy(note.id, next);
+      const result = await setNotePrivacy(note.id, next);
       error = result.error;
     } catch {
       error = "Unable to update note visibility.";
@@ -80,14 +80,14 @@ export function NotesCarousel({ notes }: { notes: NotePreview[] }) {
 
   return (
     <section className="panel mb-4 overflow-hidden" aria-label="Notes">
-      <header className="flex items-center justify-between gap-3 px-4 pt-4 md:px-5">
-        <h2 className="text-base font-medium tracking-tight text-foreground">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-4 md:px-5">
+        <h2 className="min-w-0 text-base font-medium tracking-tight text-foreground">
           Notes
           <span className="ml-2 text-2xs font-normal text-muted-foreground/70">
             {visible.length}
           </span>
         </h2>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <SegmentedTabs
             tabs={[
               { key: "recent", label: "Recents" },
@@ -118,14 +118,14 @@ export function NotesCarousel({ notes }: { notes: NotePreview[] }) {
                 href="/notes"
                 className="block h-44 rounded-card border border-white/10 bg-card-hover p-3.5 transition-colors hover:border-white/20"
               >
-                <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground">
-                    <StickyNote className="h-3 w-3" strokeWidth={1.75} />
-                    Note
+                <div className="mb-2.5 flex items-center justify-between gap-1.5">
+                  <span className="flex min-w-0 items-center gap-1.5 text-2xs font-medium text-muted-foreground">
+                    <StickyNote className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+                    <span className="truncate">Note</span>
                     <ColorDot color={note.color} />
                   </span>
-                  <span className="flex shrink-0 items-center gap-1">
-                    <span suppressHydrationWarning className="text-2xs text-muted-foreground/60">
+                  <span className="flex min-w-0 items-center gap-1">
+                    <span suppressHydrationWarning className="truncate text-2xs text-muted-foreground/60">
                       {relativeTime(note.updated_at)}
                     </span>
                     {note.content && (
