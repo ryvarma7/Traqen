@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import * as webpush from "web-push";
 import type { NotificationDraft, PushPayload } from "@/lib/notifications/types";
 
 export function buildPushPayload(draft: NotificationDraft): PushPayload {
@@ -34,7 +34,10 @@ export type StoredSubscription = {
 let vapidConfigured = false;
 
 function configureVapid(): boolean {
-  const publicKey = process.env.VAPID_PUBLIC_KEY;
+  // On Vercel only the NEXT_PUBLIC_ var is set (the public key is public),
+  // so accept either server-side name.
+  const publicKey =
+    process.env.VAPID_PUBLIC_KEY ?? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   const subject = process.env.VAPID_SUBJECT;
   if (!publicKey || !privateKey || !subject) return false;
