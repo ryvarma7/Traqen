@@ -17,6 +17,28 @@ test("route view transitions keep the route-in animation", () => {
   assert.match(css, /@keyframes route-in/);
 });
 
+test("route view transitions keep the live shell instead of a frozen root snapshot", () => {
+  const css = read("app/globals.css");
+  assert.match(
+    css,
+    /::view-transition-old\(root\),\s*::view-transition-new\(root\)\s*\{\s*display:\s*none;/
+  );
+});
+
+test("no route loading fallbacks replace the page tree", () => {
+  const appDir = path.join(root, "app");
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name === "loading.tsx") found.push(full);
+    }
+  };
+  walk(appDir);
+  assert.deepEqual(found, []);
+});
+
 test("mobile tab bar keeps labels visible, animates the active pill and fades below md", () => {
   const src = read("components/shell/mobile-tab-bar.tsx");
   assert.match(src, /md:hidden/);

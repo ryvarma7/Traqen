@@ -3,13 +3,16 @@ import { ViewTransition } from "react";
 /**
  * Route content handoff for the browser View Transitions API.
  *
- * Every route's `loading.tsx` skeleton and its real `page.tsx` content wrap
- * themselves in `RouteView`. Navigating between sections cross-fades the old
- * snapshot out while the new one fades and rises a few pixels in; when a
- * skeleton resolves to the real page, the skeleton exits the same way and the
- * content enters over it. The shell (sidebar, bars, progress bar) lives
- * outside this boundary, and the root cross-fade is disabled in globals.css,
- * so persistent chrome stays live and still.
+ * Each route's real `page.tsx` content wraps itself in `RouteView`. Navigating
+ * between sections cross-fades the old content snapshot out while the new one
+ * fades and rises a few pixels in. The shell (sidebar, mobile top bar, tab bar,
+ * progress bar) lives outside this boundary, and both root snapshots are hidden
+ * in globals.css, so the live shell keeps rendering underneath and interactive
+ * during the change — the tab bar's active pill animates instead of freezing.
+ *
+ * There are deliberately no route-level `loading.tsx` files: a Suspense
+ * fallback replaces the page tree and makes a section change read as a cold
+ * refresh. NavLoader's top bar covers slow navigations instead.
  *
  * `default="none"` keeps unrelated transitions (revalidation, background
  * refreshes) from firing an animation.

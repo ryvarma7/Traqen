@@ -513,18 +513,20 @@ body:has(.app-scene)::after {
 }
 
 /* ═══ ROUTE VIEW TRANSITIONS ══════════════════════════════════════════════
- * RouteView wraps each page's loading skeleton and real content in a React
- * <ViewTransition>. The old route snapshot fades out fast; the incoming one
- * fades in with a small upward settle. The root cross-fade is disabled so the
- * persistent shell (sidebar, tab bar, progress bar) stays live and still. */
+ * RouteView wraps each page's content in a React <ViewTransition>. The old
+ * route snapshot fades out fast; the incoming one fades in with a small upward
+ * settle. Both root snapshots are hidden so the persistent shell (sidebar, top
+ * bar, tab bar, progress bar) stays live and still. */
 ::view-transition {
   pointer-events: none;
 }
-::view-transition-old(root) {
-  display: none;
-}
+/* Hide both root snapshots so the live shell (sidebar, top bar, tab bar)
+ * keeps rendering underneath — otherwise the tab bar appears as a frozen
+ * screenshot during a section change and its active pill seems to refresh.
+ * Only the .route-in / .route-out content snapshots animate. */
+::view-transition-old(root),
 ::view-transition-new(root) {
-  animation: none;
+  display: none;
 }
 ::view-transition-old(.route-out) {
   animation: route-out 200ms linear both;
