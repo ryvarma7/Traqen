@@ -125,8 +125,9 @@ self.addEventListener("notificationclick", (event) => {
       .then((clients) => {
         const existing = clients.find((client) => client.url.startsWith(origin));
         if (existing) {
-          const samePath = existing.url.split(/[?#]/)[0] === target.pathname;
-          if (samePath) return existing.focus();
+          const stripHash = (value) => value.split("#")[0];
+          const sameTarget = stripHash(existing.url) === stripHash(target.href);
+          if (sameTarget) return existing.focus();
           return existing.focus().then(() => existing.navigate(target.href));
         }
         return self.clients.openWindow(target.href);

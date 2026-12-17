@@ -87,3 +87,17 @@ test("pushSupport reports unsupported when the push APIs are missing", () => {
     else process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = saved.key;
   }
 });
+
+const { pushUiStatus } = loadTs("lib/notifications/client.ts");
+
+test("pushUiStatus reports blocked whenever permission is denied, even with a stale subscription", () => {
+  assert.deepEqual(pushUiStatus("denied", true, true), { active: false, blocked: true });
+  assert.deepEqual(pushUiStatus("denied", false, true), { active: false, blocked: true });
+});
+
+test("pushUiStatus is active only when granted and subscribed and enabled", () => {
+  assert.deepEqual(pushUiStatus("granted", true, true), { active: true, blocked: false });
+  assert.deepEqual(pushUiStatus("granted", true, false), { active: false, blocked: false });
+  assert.deepEqual(pushUiStatus("granted", false, true), { active: false, blocked: false });
+  assert.deepEqual(pushUiStatus("default", false, true), { active: false, blocked: false });
+});

@@ -5,7 +5,11 @@ import {
   collectDueNotifications,
   pickPending,
 } from "@/lib/notifications/schedule";
-import { buildPushPayload, sendPushToSubscription } from "@/lib/notifications/web-push";
+import {
+  buildPushPayload,
+  sendPushToSubscription,
+  shouldReleaseClaim,
+} from "@/lib/notifications/web-push";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -125,15 +129,16 @@ async function runDispatch() {
       if (!claim) continue;
 
       const payload = buildPushPayload(draft);
-      let deliveredThisDraft = false;
+      const results: Array<"sent" | "gone" | "retry" | "drop"> = [];
 
       for (const sub of userSubs) {
+        if (!sub.endpoint) continue;
         const result = await sendPushToSubscription(
           { id: sub.id, endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth },
           payload
         );
+        results.push(result);
         if (result === "sent") {
-          deliveredThisDraft = true;
           sent += 1;
         } else if (result === "gone") {
           await admin.from("push_subscriptions").delete().eq("id", sub.id);
@@ -145,11 +150,14 @@ async function runDispatch() {
             .from("push_subscriptions")
             .update({ failure_count: (sub.failure_count ?? 0) + 1 })
             .eq("id", sub.id);
+        } else {
+          console.error("[notifications/dispatch] payload rejected with drop");
         }
       }
 
-      if (!deliveredThisDraft) {
-        // Nothing reached a device: release the claim so the next tick retries.
+      if (shouldReleaseClaim(results)) {
+        // Nothing reached a device and nothing was permanently rejected:
+        // release the claim so the next tick retries.
         await admin
           .from("notification_deliveries")
           .delete()

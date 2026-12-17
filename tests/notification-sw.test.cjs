@@ -241,3 +241,39 @@ test("install and activate still skipWaiting and claim clients", async () => {
   assert.equal(sw.claimCalled, true);
   assert.deepEqual(sw.deletedCaches, ["traqen-static-v2"]);
 });
+
+test("notificationclick focuses without navigating when the open client is already on the target path", async () => {
+  let focused = false;
+  let navigated = null;
+  const client = {
+    url: ORIGIN + "/tasks",
+    focus: async () => {
+      focused = true;
+    },
+    navigate: async (href) => {
+      navigated = href;
+    },
+  };
+  const sw = loadSw({ clients: [client] });
+  await sw.invoke("notificationclick", {
+    notification: { close: () => {}, data: { url: "/tasks" } },
+  });
+  assert.equal(focused, true);
+  assert.equal(navigated, null);
+});
+
+test("notificationclick navigates an open client only when the full target URL differs", async () => {
+  let navigated = null;
+  const client = {
+    url: ORIGIN + "/applications",
+    focus: async () => {},
+    navigate: async (href) => {
+      navigated = href;
+    },
+  };
+  const sw = loadSw({ clients: [client] });
+  await sw.invoke("notificationclick", {
+    notification: { close: () => {}, data: { url: "/applications?tab=hackathons" } },
+  });
+  assert.equal(navigated, ORIGIN + "/applications?tab=hackathons");
+});

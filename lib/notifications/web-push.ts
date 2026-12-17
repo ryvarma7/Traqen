@@ -24,6 +24,17 @@ export function classifyPushError(
   return "drop";
 }
 
+/** Decide whether a claimed delivery row must be released for retry. A
+ *  permanently rejected payload ("drop") or a successful send keeps the row;
+ *  only when every attempt was retryable or gone is the next tick allowed
+ *  to try again. */
+export function shouldReleaseClaim(
+  results: Array<"sent" | "gone" | "retry" | "drop">
+): boolean {
+  if (results.includes("sent") || results.includes("drop")) return false;
+  return results.length > 0;
+}
+
 export type StoredSubscription = {
   id: string;
   endpoint: string;

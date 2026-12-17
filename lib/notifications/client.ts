@@ -48,6 +48,41 @@ export function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+export function pushUiStatus(
+  permission: NotificationPermission | "unsupported",
+  subscribed: boolean,
+  enabled: boolean
+): { active: boolean; blocked: boolean } {
+  return {
+    active: permission === "granted" && subscribed && enabled,
+    blocked: permission === "denied",
+  };
+}
+
+/** Re-register the browser's existing subscription for the signed-in account.
+ *  Running this when the modal opens reassigns a device that was previously
+ *  subscribed under a different Google account (the RPC moves the endpoint). */
+export async function syncSubscription(): Promise<void> {
+  if (pushSupport() === "unsupported") return;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager.getSubscription();
+    if (!subscription) return;
+    await fetch("/api/notifications/subscribe", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        ...subscription.toJSON(),
+        platform: detectPlatform(),
+        userAgent: navigator.userAgent,
+      }),
+    });
+  } catch {
+    // Best-effort reassignment; the toggle still registers on next click.
+  }
+}
+
 export async function getPushState(): Promise<{
   permission: NotificationPermission | "unsupported";
   subscribed: boolean;

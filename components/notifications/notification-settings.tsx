@@ -20,8 +20,10 @@ import {
   fetchPreferences,
   getPushState,
   pushSupport,
+  pushUiStatus,
   savePreferences,
   sendTestNotification,
+  syncSubscription,
 } from "@/lib/notifications/client";
 import type { NotificationPreferences } from "@/lib/notifications/types";
 
@@ -113,9 +115,7 @@ export function NotificationSettings({
   const prefsRef = React.useRef(prefs);
   prefsRef.current = prefs;
 
-  const active = permission === "granted" && subscribed && prefs.enabled;
-  const blocked = permission === "denied" && !subscribed;
-  const blockedWhileOn = prefs.enabled && permission === "denied" && !subscribed;
+  const { active, blocked } = pushUiStatus(permission, subscribed, prefs.enabled);
 
   React.useEffect(() => {
     if (!open) return;
@@ -127,6 +127,7 @@ export function NotificationSettings({
         if (cancelled) return;
         setPermission(state.permission);
         setSubscribed(state.subscribed);
+        if (state.subscribed) void syncSubscription();
         if (loaded) {
           const normalized = normalizePreferences(loaded);
           setPrefs({ ...normalized, timezone: localTimeZone() });
@@ -254,7 +255,7 @@ export function NotificationSettings({
                 <p className="text-xs text-muted-foreground">
                   {active
                     ? "Enabled on this device."
-                    : blocked || blockedWhileOn
+                    : blocked
                       ? "Blocked in this browser. Allow notifications in browser or Android app settings, then try again."
                       : "Turn on to receive deadline reminders on this device."}
                 </p>

@@ -67,3 +67,21 @@ test("sendPushToSubscription with missing VAPID env returns retry without throwi
     if (saved.subj !== undefined) process.env.VAPID_SUBJECT = saved.subj;
   }
 });
+
+const { shouldReleaseClaim } = loadTs("lib/notifications/web-push.ts");
+
+test("shouldReleaseClaim keeps the delivery row when drop was returned", () => {
+  assert.equal(shouldReleaseClaim(["drop"]), false);
+  assert.equal(shouldReleaseClaim(["sent", "drop"]), false);
+});
+
+test("shouldReleaseClaim releases the claim when only retry or gone failed", () => {
+  assert.equal(shouldReleaseClaim(["retry"]), true);
+  assert.equal(shouldReleaseClaim(["gone"]), true);
+  assert.equal(shouldReleaseClaim(["retry", "gone"]), true);
+});
+
+test("shouldReleaseClaim keeps the row when at least one send succeeded", () => {
+  assert.equal(shouldReleaseClaim(["sent"]), false);
+  assert.equal(shouldReleaseClaim(["sent", "retry"]), false);
+});
