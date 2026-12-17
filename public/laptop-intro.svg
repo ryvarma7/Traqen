@@ -698,28 +698,28 @@
 <animate attributeName="stdDeviation" values="6; 6; 0; 0; 6; 6" keyTimes="0; 0.0417; 0.1167; 0.1583; 0.2; 1" keySplines="0 0 1 1; 0.16 1 0.3 1; 0 0 1 1; 0.7 0 0.84 0; 0 0 1 1" dur="6s" calcMode="spline" repeatCount="indefinite" />
 </feGaussianBlur>
 </filter>
-<filter id="filter1_f_8_912" x="inf" y="inf" width="-inf" height="-inf" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<filter id="filter1_f_8_912" x="-10.4" y="5.1" width="467.2" height="136.7" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
 <feFlood flood-opacity="0" result="BackgroundImageFix"/>
 <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
 <feGaussianBlur stdDeviation="6" result="effect1_foregroundBlur_8_912">
 <animate attributeName="stdDeviation" values="6; 6; 0; 0; 6; 6" keyTimes="0; 0.1917; 0.2667; 0.3083; 0.35; 1" keySplines="0 0 1 1; 0.16 1 0.3 1; 0 0 1 1; 0.7 0 0.84 0; 0 0 1 1" dur="6s" calcMode="spline" repeatCount="indefinite" />
 </feGaussianBlur>
 </filter>
-<filter id="filter2_f_8_912" x="inf" y="inf" width="-inf" height="-inf" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<filter id="filter2_f_8_912" x="-10.6" y="4.6" width="409.3" height="137.2" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
 <feFlood flood-opacity="0" result="BackgroundImageFix"/>
 <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
 <feGaussianBlur stdDeviation="6" result="effect1_foregroundBlur_8_912">
 <animate attributeName="stdDeviation" values="6; 6; 0; 0; 6; 6" keyTimes="0; 0.3417; 0.4167; 0.4583; 0.5; 1" keySplines="0 0 1 1; 0.16 1 0.3 1; 0 0 1 1; 0.7 0 0.84 0; 0 0 1 1" dur="6s" calcMode="spline" repeatCount="indefinite" />
 </feGaussianBlur>
 </filter>
-<filter id="filter3_f_8_912" x="inf" y="inf" width="-inf" height="-inf" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<filter id="filter3_f_8_912" x="-32" y="-32" width="244" height="244" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
 <feFlood flood-opacity="0" result="BackgroundImageFix"/>
 <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
 <feGaussianBlur stdDeviation="10" result="effect1_foregroundBlur_8_912">
 <animate attributeName="stdDeviation" values="10; 10; 0; 0" keyTimes="0; 0.5; 0.6167; 1" keySplines="0 0 1 1; 0.16 1 0.3 1; 0 0 1 1" dur="6s" calcMode="spline" repeatCount="indefinite" />
 </feGaussianBlur>
 </filter>
-<filter id="filter4_i_8_912" x="inf" y="inf" width="-inf" height="-inf" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<filter id="filter4_i_8_912" x="-8" y="-9.6" width="108.8" height="108.8" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
 <feFlood flood-opacity="0" result="BackgroundImageFix"/>
 <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
 <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
@@ -739,7 +739,7 @@
 <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_8_912"/>
 <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_8_912" result="shape"/>
 </filter>
-<filter id="filter6_d_8_912" x="inf" y="inf" width="-inf" height="-inf" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<filter id="filter6_d_8_912" x="-48" y="-48" width="111.8" height="111.8" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
 <feFlood flood-opacity="0" result="BackgroundImageFix"/>
 <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
 <feOffset/>
@@ -751,7 +751,7 @@
 <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_8_912"/>
 <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_8_912" result="shape"/>
 </filter>
-<filter id="filter7_f_8_912" x="inf" y="inf" width="-inf" height="-inf" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<filter id="filter7_f_8_912" x="-19.1" y="-5.8" width="334.8" height="126" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
 <feFlood flood-opacity="0" result="BackgroundImageFix"/>
 <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
 <feGaussianBlur stdDeviation="6" result="effect1_foregroundBlur_8_912">

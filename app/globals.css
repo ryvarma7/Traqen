@@ -65,6 +65,15 @@ body::after {
   background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
 }
 
+/* Clip stray horizontal overflow at the viewport edge. `clip` (not `hidden`)
+   does not create a scroll container, so sticky headers and `position: fixed`
+   still anchor to the viewport. Without this, one wide element widens the
+   mobile layout viewport and the fixed tab bar resizes with it. */
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   color: theme(colors.foreground);
   background-color: #000000;
@@ -343,6 +352,43 @@ body:has(.app-scene)::after {
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+
+  /* Standard blur-in entrance for CSS-only surfaces (login form, form errors). */
+  .blur-in {
+    animation: blur-in 250ms ease-out both;
+  }
+  @keyframes blur-in {
+    from {
+      opacity: 0;
+      filter: blur(8px);
+      transform: scale(0.98);
+    }
+    to {
+      opacity: 1;
+      filter: none;
+      transform: none;
+    }
+  }
+
+  /* Splash intro is hidden until the inline pre-paint script adds
+     `traqen-intro` to <html>, so a seen session never flashes the overlay. */
+  .splash-intro {
+    display: none;
+  }
+  html.traqen-intro .splash-intro {
+    display: flex;
+  }
+  /* Splash intro exit mirrors blur-in. */
+  .splash-intro-out {
+    animation: splash-out 250ms ease-out forwards;
+  }
+  @keyframes splash-out {
+    to {
+      opacity: 0;
+      filter: blur(8px);
+      transform: scale(0.98);
+    }
   }
   .no-scrollbar {
     -ms-overflow-style: none;
