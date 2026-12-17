@@ -110,8 +110,8 @@ The portable, offline regression command (after `npm ci`) is:
 npm test
 ```
 
-The suite validates frame-event coalescing, bounded entrance timing, unchanged
-contour geometry/brightness, and the attention queue's responsive contracts.
+The suite validates frame-event coalescing, bounded entrance timing, obsidian
+flow geometry across viewports, and the attention queue's responsive contracts.
 Also run `npm run lint`, `npx --no-install tsc --noEmit --incremental false`,
 `npm run build`, and `npm audit --omit=dev --audit-level=high` before deploying.
 
@@ -120,7 +120,6 @@ Optional browser regression and measurements, using an installed Chrome/Chromium
 ```sh
 node tests/performance/browser.cjs
 node tests/performance/browser.cjs --baseline 90a8fda
-node tests/performance/contour-benchmark.cjs
 ```
 
 Set `CHROME_PATH` if the browser is not found automatically. `PERF_TEMP_DIR` can

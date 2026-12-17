@@ -24,7 +24,7 @@ export function TopBar() {
           alt="Traqen"
           width={628}
           height={180}
-          className="h-12 w-auto md:h-16"
+          className="h-8 w-auto md:h-9"
           unoptimized
           priority
         />

@@ -21,7 +21,7 @@ export function MobileTopBar() {
           alt="Traqen"
           width={628}
           height={180}
-          className="h-11 w-auto"
+          className="h-6 w-auto"
           unoptimized
           priority
         />

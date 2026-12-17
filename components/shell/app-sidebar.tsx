@@ -38,7 +38,7 @@ export function AppSidebar() {
               alt="Traqen"
               width={628}
               height={180}
-              className="h-10 w-auto lg:h-16"
+              className="h-6 w-auto lg:h-9"
               unoptimized
               priority
             />

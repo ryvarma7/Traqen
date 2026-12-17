@@ -30,7 +30,7 @@ export function AuthCard({
             alt="Traqen"
             width={628}
             height={180}
-            className="h-20 w-auto md:h-24"
+            className="h-10 w-auto md:h-12"
             unoptimized
             priority
           />

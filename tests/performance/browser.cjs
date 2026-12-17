@@ -222,9 +222,9 @@ async function main() {
       await cdp.evaluate("window.__strokes=0; const p = CanvasRenderingContext2D.prototype; const stroke=p.stroke; p.stroke=function(...args){window.__strokes++; return stroke.apply(this,args)}");
       await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
       await pause(200);
-      assert.equal(await cdp.evaluate("window.__strokes"), 9, "Reduced-motion resize repaints one static contour frame");
+      assert.equal(await cdp.evaluate("window.__strokes"), 18, "Reduced-motion resize repaints one static flow frame");
       await pause(150);
-      assert.equal(await cdp.evaluate("window.__strokes"), 9, "Reduced motion does not run a continuous canvas loop");
+      assert.equal(await cdp.evaluate("window.__strokes"), 18, "Reduced motion does not run a continuous canvas loop");
     }
     console.log(JSON.stringify(result, null, 2));
     assert.deepEqual(cdp.errors, [], "No uncaught browser exceptions");
