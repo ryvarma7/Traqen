@@ -22,8 +22,8 @@ export function TopBar() {
         <Image
           src="/logo-main.svg"
           alt="Traqen"
-          width={244}
-          height={110}
+          width={628}
+          height={180}
           className="h-12 w-auto md:h-16"
           unoptimized
           priority

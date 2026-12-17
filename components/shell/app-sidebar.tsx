@@ -36,8 +36,8 @@ export function AppSidebar() {
             <Image
               src="/logo-main.svg"
               alt="Traqen"
-              width={244}
-              height={110}
+              width={628}
+              height={180}
               className="h-10 w-auto lg:h-16"
               unoptimized
               priority

@@ -28,9 +28,9 @@ export function AuthCard({
           <Image
             src="/logo-main.svg"
             alt="Traqen"
-            width={320}
-            height={140}
-            className="h-20 w-auto md:h-[120px]"
+            width={628}
+            height={180}
+            className="h-20 w-auto md:h-24"
             unoptimized
             priority
           />
