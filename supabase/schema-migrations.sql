@@ -909,4 +909,94 @@ create index if not exists idx_track_items_phase_id on public.track_items(phase_
 create index if not exists idx_learning_plan_usage_user_id
   on public.learning_plan_usage(user_id, usage_date desc);
 
+-- ---------------------------------------------------------------------------
+-- Push notifications: subscriptions, preferences and the delivery log.
+-- A user's device subscriptions are written through the authenticated API;
+-- notification_deliveries is written only by the service-role dispatch route
+-- and is select-only for users so they can see their own history.
+-- ---------------------------------------------------------------------------
+create table if not exists public.push_subscriptions (
+  id uuid primary key default uuid_generate_v4(),
+  user_id uuid references auth.users(id) on delete cascade not null,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  platform text not null default 'web' check (platform in ('web','twa')),
+  user_agent text,
+  failure_count int not null default 0,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+alter table public.push_subscriptions enable row level security;
+drop policy if exists "Users manage own push subscriptions" on public.push_subscriptions;
+create policy "Users manage own push subscriptions"
+  on public.push_subscriptions for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+create table if not exists public.notification_preferences (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  enabled boolean not null default true,
+  tasks boolean not null default true,
+  job_applications boolean not null default true,
+  hackathons boolean not null default true,
+  track_steps boolean not null default true,
+  lead_days int not null default 0 check (lead_days in (0,1)),
+  remind_hour int not null default 9 check (remind_hour between 0 and 23),
+  timezone text not null default 'UTC',
+  updated_at timestamptz default now()
+);
+alter table public.notification_preferences enable row level security;
+drop policy if exists "Users manage own notification preferences" on public.notification_preferences;
+create policy "Users manage own notification preferences"
+  on public.notification_preferences for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+create table if not exists public.notification_deliveries (
+  id uuid primary key default uuid_generate_v4(),
+  user_id uuid references auth.users(id) on delete cascade not null,
+  dedupe_key text not null,
+  sent_at timestamptz default now(),
+  unique (user_id, dedupe_key)
+);
+alter table public.notification_deliveries enable row level security;
+drop policy if exists "Users view own notification deliveries" on public.notification_deliveries;
+create policy "Users view own notification deliveries"
+  on public.notification_deliveries for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+create index if not exists idx_push_subscriptions_user_id on public.push_subscriptions(user_id);
+create index if not exists idx_notification_deliveries_user_id on public.notification_deliveries(user_id, sent_at desc);
+
+revoke all on public.push_subscriptions, public.notification_preferences,
+  public.notification_deliveries from anon;
+grant select, insert, update, delete on public.push_subscriptions to authenticated;
+grant select, insert, update on public.notification_preferences to authenticated;
+grant select on public.notification_deliveries to authenticated;
+
+-- One browser endpoint belongs to the account currently signed in on it.
+create or replace function public.register_push_subscription(
+  p_endpoint text, p_p256dh text, p_auth text, p_platform text, p_user_agent text
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  if p_platform not in ('web','twa') then raise exception 'invalid platform'; end if;
+  delete from public.push_subscriptions
+   where endpoint = p_endpoint and user_id <> auth.uid();
+  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, platform, user_agent, failure_count, updated_at)
+  values (auth.uid(), p_endpoint, p_p256dh, p_auth, p_platform, left(p_user_agent, 500), 0, now())
+  on conflict (endpoint) do update
+    set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
+        platform = excluded.platform, user_agent = excluded.user_agent,
+        failure_count = 0, updated_at = now();
+end;
+$$;
+revoke all on function public.register_push_subscription(text, text, text, text, text) from public, anon;
+grant execute on function public.register_push_subscription(text, text, text, text, text) to authenticated;
+
 commit;
