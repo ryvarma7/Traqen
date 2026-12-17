@@ -2,7 +2,7 @@
 // HTML, RSC payloads, and Supabase API calls are never cached because they can
 // contain private, user-specific data.
 
-const CACHE_NAME = "traqen-static-v2";
+const CACHE_NAME = "traqen-static-v3";
 
 self.addEventListener("install", (event) => {
   // Precache nothing specific; static assets are cached on first visit.
@@ -69,5 +69,83 @@ self.addEventListener("fetch", (event) => {
           return Response.error();
         })
       )
+  );
+});
+
+// Push notifications -------------------------------------------------------
+// The worker is shared by the browser tab and the Android TWA. Payloads come
+// from Traqen's own dispatch route, but anything arriving over Push is still
+// treated as untrusted: a malformed payload shows a generic notice, and a
+// non-same-origin URL is refused rather than opened.
+
+function safePath(value) {
+  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
+    ? value
+    : "/";
+}
+
+self.addEventListener("push", (event) => {
+  let data = null;
+  try {
+    data = event.data ? event.data.json() : null;
+  } catch {
+    data = null;
+  }
+  if (!data || typeof data !== "object") {
+    data = { title: "Traqen", body: "You have a new notification.", url: "/", tag: "traqen" };
+  }
+  const title = typeof data.title === "string" && data.title ? data.title : "Traqen";
+  const body =
+    typeof data.body === "string" && data.body
+      ? data.body
+      : "You have a new notification.";
+  const url = safePath(data.url);
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: typeof data.icon === "string" && data.icon ? data.icon : "/icon-192.png",
+      badge: typeof data.badge === "string" && data.badge ? data.badge : "/icon-96.png",
+      tag: data.tag,
+      data: { url },
+      renotify: false,
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const origin = self.location.origin;
+  const path = safePath(event.notification.data && event.notification.data.url);
+  const target = new URL(path, origin);
+  if (target.origin !== origin) return;
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        const existing = clients.find((client) => client.url.startsWith(origin));
+        if (existing) {
+          const samePath = existing.url.split(/[?#]/)[0] === target.pathname;
+          if (samePath) return existing.focus();
+          return existing.focus().then(() => existing.navigate(target.href));
+        }
+        return self.clients.openWindow(target.href);
+      })
+  );
+});
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  if (!event.newSubscription) return;
+  const body = JSON.stringify({
+    oldEndpoint: event.oldSubscription ? event.oldSubscription.endpoint : null,
+    subscription: event.newSubscription.toJSON(),
+  });
+  event.waitUntil(
+    fetch("/api/notifications/resubscribe", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body,
+    }).catch(() => {})
   );
 });
