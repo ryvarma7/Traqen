@@ -53,7 +53,7 @@ function loadTs(relative) {
   return mod.exports;
 }
 
-const { generateNvidiaText } = loadTs("lib/nvidia.ts");
+const { generateGeminiText } = loadTs("lib/gemini.ts");
 const { learningPlanInputSchema, trackSchema } = loadTs("lib/tracks/contract.ts");
 const { buildOutlineMessages, parseOutline } = loadTs("lib/tracks/outline.ts");
 const { buildEnrichMessages, mergeEnrichment, parseEnrichment } = loadTs("lib/tracks/enrich.ts");
@@ -83,10 +83,9 @@ async function runOutline() {
     const started = Date.now();
     try {
       const { system, user } = buildOutlineMessages(input, { compact });
-      const raw = await generateNvidiaText(user, {
+      const raw = await generateGeminiText(user, {
         system,
-        thinking: compact ? false : undefined,
-        effort: compact ? undefined : "medium",
+        thinkingLevel: compact ? "MINIMAL" : undefined,
         timeoutMs: compact ? COMPACT_OUTLINE_TIMEOUT_MS : OUTLINE_TIMEOUT_MS,
       });
       const parsed = parseOutline(raw, input);
@@ -127,9 +126,9 @@ async function runEnrichment(outline) {
           topic: input.topic,
           phase,
         });
-        const raw = await generateNvidiaText(user, {
+        const raw = await generateGeminiText(user, {
           system,
-          thinking: false,
+          thinkingLevel: "MINIMAL",
           timeoutMs: ENRICH_TIMEOUT_MS,
         });
         const parsed = parseEnrichment(raw);

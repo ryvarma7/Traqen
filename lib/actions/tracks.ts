@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isValidDateOnly } from "@/lib/dates";
 import { safeActionError } from "@/lib/action-errors";
-import { NvidiaRequestError, generateNvidiaText } from "@/lib/nvidia";
+import { GeminiRequestError, generateGeminiText } from "@/lib/gemini";
 import { createClient } from "@/lib/supabase/server";
 import {
   learningPlanInputSchema,
@@ -271,7 +271,7 @@ async function refundLearningPlanQuota(
  * producing valid-looking prose or partial JSON, especially when the
  * configured model has a smaller effective output budget, so a compact
  * retry is attempted before the stage gives up. Provider failures are not
- * retried here because generateNvidiaText already handles transient HTTP
+ * retried here because generateGeminiText already handles transient HTTP
  * retries.
  */
 async function generateOutline(
@@ -281,17 +281,15 @@ async function generateOutline(
   for (const compact of [false, true]) {
     try {
       const remaining = deadline - Date.now();
-      if (remaining <= 0) throw new NvidiaRequestError("timeout");
+      if (remaining <= 0) throw new GeminiRequestError("timeout");
       const { system, user } = buildOutlineMessages(input, { compact });
-      // The first attempt lets the model reason before it answers, so it
-      // designs the curriculum properly. The compact retry turns the
-      // reasoning off: it exists precisely because the first attempt ran
-      // out of budget or missed the contract, and a lean request is far
-      // more likely to land inside the time left.
-      const raw = await generateNvidiaText(user, {
+      const raw = await generateGeminiText(user, {
         system,
-        thinking: compact ? false : undefined,
-        effort: compact ? undefined : "medium",
+        // The first attempt lets the model think before it answers, so it
+        // designs the curriculum properly. The compact retry drops to MINIMAL
+        // thinking: it exists because the first attempt ran out of budget or
+        // missed the contract, and a lean request is far more likely to land.
+        thinkingLevel: compact ? "MINIMAL" : undefined,
         timeoutMs: Math.min(
           compact ? COMPACT_OUTLINE_TIMEOUT_MS : OUTLINE_TIMEOUT_MS,
           remaining
@@ -300,21 +298,21 @@ async function generateOutline(
       const parsed = parseOutline(raw, input);
       if (parsed.ok) return parsed.outline;
 
-      console.warn("NVIDIA NIM learning plan outline did not match the contract", {
+      console.warn("Gemini learning plan outline did not match the contract", {
         attempt: compact ? 2 : 1,
         reason: parsed.error,
         responseLength: raw.length,
       });
     } catch (error) {
       if (
-        error instanceof NvidiaRequestError &&
+        error instanceof GeminiRequestError &&
         !compact &&
         (error.code === "incomplete" || error.code === "timeout")
       ) {
         console.warn(
           error.code === "timeout"
-            ? "NVIDIA NIM learning plan outline timed out; retrying compact output"
-            : "NVIDIA NIM learning plan outline was truncated; retrying compact output",
+            ? "Gemini learning plan outline timed out; retrying compact output"
+            : "Gemini learning plan outline was truncated; retrying compact output",
           {
             attempt: 1,
             status: error.status,
@@ -399,23 +397,23 @@ async function enrichOutline(
       );
     }
     const remaining = deadline - Date.now();
-    if (remaining <= 0) throw new NvidiaRequestError("timeout");
+    if (remaining <= 0) throw new GeminiRequestError("timeout");
     const { system, user } = buildEnrichMessages({
       trackTitle: outline.track_title,
       trackDescription: outline.description ?? null,
       topic: input.topic,
       phase: entry.brief,
     });
-    const raw = await generateNvidiaText(user, {
+    const raw = await generateGeminiText(user, {
       system,
       // The course is already designed. There is nothing left to weigh, so
-      // the reasoning trace is pure cost here.
-      thinking: false,
+      // the thinking budget stays at its lowest level here.
+      thinkingLevel: "MINIMAL",
       timeoutMs: Math.min(ENRICH_TIMEOUT_MS, remaining),
     });
     const parsed = parseEnrichment(raw);
     if (!parsed.ok) {
-      console.warn("NVIDIA NIM learning plan enrichment did not match the contract", {
+      console.warn("Gemini learning plan enrichment did not match the contract", {
         phase: entry.brief.title,
         reason: parsed.error,
         responseLength: raw.length,
@@ -448,7 +446,7 @@ async function enrichOutline(
   );
 
   const stepCount = track.phases.reduce((count, phase) => count + phase.items.length, 0);
-  console.info("NVIDIA NIM learning plan generated", {
+  console.info("Gemini learning plan generated", {
     phases: track.phases.length,
     steps: stepCount,
     failedPhases,
@@ -486,7 +484,7 @@ export async function generateLearningPlan(
   }
 
   // Fail before spending quota when the provider is not configured at all.
-  if (!process.env.NVIDIA_API_KEY?.trim() || !process.env.NVIDIA_MODEL?.trim()) {
+  if (!process.env.GEMINI_API_KEY?.trim() || !process.env.GEMINI_MODEL?.trim()) {
     return {
       error: "AI planning is temporarily unavailable. Please try again later.",
       code: "GENERATION_NOT_CONFIGURED",
@@ -550,7 +548,7 @@ export async function generateLearningPlan(
     // gets written to the database, so it is checked as a whole.
     const validated = trackSchema.safeParse(merged);
     if (!validated.success) {
-      console.warn("NVIDIA NIM learning plan failed the final validation", {
+      console.warn("Gemini learning plan failed the final validation", {
         issues: validated.error.issues.slice(0, 5).map((issue) => issue.path.join(".")),
       });
       return fail(
@@ -565,7 +563,7 @@ export async function generateLearningPlan(
       resetDate: quota.resetDate,
     };
   } catch (error) {
-    if (error instanceof NvidiaRequestError) {
+    if (error instanceof GeminiRequestError) {
       if (error.code === "configuration") {
         return fail(
           "GENERATION_NOT_CONFIGURED",
@@ -620,7 +618,7 @@ export async function convertPastedTrack(
     };
   }
 
-  if (!process.env.NVIDIA_API_KEY?.trim() || !process.env.NVIDIA_MODEL?.trim()) {
+  if (!process.env.GEMINI_API_KEY?.trim() || !process.env.GEMINI_MODEL?.trim()) {
     return {
       error: "AI planning is temporarily unavailable. Please try again later.",
       code: "GENERATION_NOT_CONFIGURED",
@@ -669,12 +667,11 @@ export async function convertPastedTrack(
     for (const compact of [false, true]) {
       try {
         const remaining = deadline - Date.now();
-        if (remaining <= 0) throw new NvidiaRequestError("timeout");
+        if (remaining <= 0) throw new GeminiRequestError("timeout");
         const { system, user: prompt } = buildConvertMessages(parsedInput.data, { compact });
-        const raw = await generateNvidiaText(prompt, {
+        const raw = await generateGeminiText(prompt, {
           system,
-          thinking: compact ? false : undefined,
-          effort: compact ? undefined : "medium",
+          thinkingLevel: compact ? "MINIMAL" : undefined,
           timeoutMs: Math.min(
             compact ? COMPACT_OUTLINE_TIMEOUT_MS : OUTLINE_TIMEOUT_MS,
             remaining
@@ -685,14 +682,14 @@ export async function convertPastedTrack(
           outline = parsed.outline;
           break;
         }
-        console.warn("NVIDIA NIM pasted plan did not match the contract", {
+        console.warn("Gemini pasted plan did not match the contract", {
           attempt: compact ? 2 : 1,
           reason: parsed.error,
           responseLength: raw.length,
         });
       } catch (error) {
         if (
-          error instanceof NvidiaRequestError &&
+          error instanceof GeminiRequestError &&
           !compact &&
           (error.code === "incomplete" || error.code === "timeout")
         ) {
@@ -723,7 +720,7 @@ export async function convertPastedTrack(
       resetDate: quota.resetDate,
     };
   } catch (error) {
-    if (error instanceof NvidiaRequestError) {
+    if (error instanceof GeminiRequestError) {
       if (error.code === "configuration") {
         return fail(
           "GENERATION_NOT_CONFIGURED",

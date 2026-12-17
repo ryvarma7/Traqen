@@ -5,7 +5,7 @@ import { LEARNING_PLAN_LIMITS } from "@/lib/tracks/limits";
 /* ─────────────────────────────────────────────────────────────────────────
  * Learning-track contract.
  *
- * The NVIDIA NIM flow uses a strict JSON contract. The track shape is also
+ * The Gemini flow uses a strict JSON contract. The track shape is also
  * shared by the import action so client-supplied plans receive the same
  * validation.
  *

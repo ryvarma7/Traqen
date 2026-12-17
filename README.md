@@ -11,8 +11,8 @@ Framer Motion, and Supabase.
 2. Run `npm ci` in the repository root. Keep `package-lock.json` checked in.
 3. Copy `.env.example` to `.env.local` and supply your own Supabase public URL,
    publishable key, site URL, server-only learning-plan provider key, and the
-   exact provider model ID enabled for your account. `NVIDIA_API_KEY` and
-   `NVIDIA_MODEL` are server-only runtime variables: never prefix them with
+   exact provider model ID enabled for your account. `GEMINI_API_KEY` and
+   `GEMINI_MODEL` are server-only runtime variables: never prefix them with
    `NEXT_PUBLIC_`, expose them to browser code, or commit `.env.local`.
 4. For a new Supabase project, run `supabase/schema.sql` in its SQL editor.
    Existing Traqen deployments run `supabase/schema-migrations.sql` once after
@@ -25,46 +25,37 @@ Framer Motion, and Supabase.
 For production locally, run `npm run build`, then `npm start`. The build downloads
 the Raleway font through `next/font/google` and therefore needs network access.
 
-### Learning-plan provider (NVIDIA NIM / Nemotron)
+### Learning-plan provider (Google Gemini)
 
-The learning-plan generator calls the OpenAI-compatible NVIDIA NIM
-chat-completions endpoint (`https://integrate.api.nvidia.com/v1/chat/completions`)
-with the server-only `NVIDIA_API_KEY` and the model id in `NVIDIA_MODEL`
-(`nvidia/nemotron-3-ultra-550b-a55b` by default). Get a key from
-[build.nvidia.com/settings/api-keys](https://build.nvidia.com/settings/api-keys).
+The learning-plan generator calls the Gemini API native `generateContent`
+endpoint (`https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`)
+with the server-only `GEMINI_API_KEY` and the model id in `GEMINI_MODEL`
+(`gemini-3.5-flash-lite` by default). Get a free key from
+[aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 
-- **The reasoning trace is on.** `chat_template_kwargs.enable_thinking` is
-  `true`: Nemotron 3 writes a reasoning trace first and returns it in its own
-  field (`reasoning_content`), so the answer in `content` stays clean JSON.
-  Reasoning tokens are billed against `max_tokens`, so the output budget is
-  16,384 tokens. Set `NVIDIA_THINKING=off` to trade the reasoning for a
-  faster, smaller answer.
-- **Reasoning effort is tunable.** `chat_template_kwargs.medium_effort` and
-  `low_effort` ask for fewer reasoning tokens; `NVIDIA_THINKING_EFFORT` sets
-  it to `full` (default), `medium` or `low`.
-- **Do not send `force_nonempty_content`.** It stops the model returning an
-  empty answer when the reasoning phase used up the budget, but it also makes
-  the model fold the reasoning into the answer, which in JSON mode shows up as
-  a stray `"thinking"` key next to the plan.
-- **Sampling follows NVIDIA's guidance** for the Nemotron 3 family:
-  `temperature: 1.0`, `top_p: 0.95`.
-- **JSON mode** (`response_format: {"type": "json_object"}`) keeps the answer
-  parseable. If a deployment rejects guided decoding or the optional chat
-  template flags, the client detects the rejection and retries with a simpler
-  payload instead of failing.
-- **The contract travels in the system message** (curriculum rules, schedule
-  context, schema and a format example), while the user's own text travels in
-  the user message as untrusted plain text.
-- **A plan is generated in two stages.** The *outline* is one reasoned call
+- **Model.** `gemini-3.5-flash-lite`: 1,048,576-token input context, 65,536-token
+  output limit, structured output support, and free-tier quota of 500 requests
+  and 250,000 tokens per minute.
+- **Thinking levels.** Gemini 3.5 Flash Lite takes
+  `generationConfig.thinkingConfig.thinkingLevel` (`MINIMAL`, `LOW`, `MEDIUM`,
+  `HIGH`). The outline runs at `GEMINI_THINKING_LEVEL` (default `HIGH`) and
+  the compact retry and enrichment runs run at `MINIMAL`, because the course is
+  already designed there.
+- **Sampling is fixed by the model.** `temperature`, `top_p` and `top_k` are
+  ignored, and non-zero penalty parameters return `400`. The client never sends
+  them.
+- **JSON mode** (`responseMimeType: "application/json"`) keeps the answer
+  parseable. If a deployment rejects the JSON mime type or the thinking config,
+  the client detects the rejection and retries with a simpler payload.
+- **The contract travels in the system instruction** (`systemInstruction`:
+  curriculum rules, schedule context, schema and a format example), while the
+  user's own text travels in the user content as untrusted plain text.
+- **A plan is generated in two stages.** The *outline* is one thinking call
   that decides the whole course — its title, its phases, and every step's
   title, objective and date. The *enrichment* is one small call per batch of
-  steps, written with the reasoning off, that expands each objective into the
-  full why/what/done/check instruction and attaches a resource. The batches are
-  independent, so they run concurrently.
-  Splitting it this way is what makes a much bigger plan affordable: the
-  outline's answer is small (one short objective per step) and the expensive
-  per-step prose is written in small, parallel calls instead of one enormous
-  call that would run out of time.
+  steps, written with thinking at `MINIMAL`, that expands each objective into
+  the full why/what/done/check instruction and attaches a resource. The batches
+  are independent, so they run concurrently.
 - **How big a plan gets is the model's decision inside a safe envelope.** A
   course can use up to 20 phases, 24 steps per phase, and 160 steps total. The
   window and the work the topic actually covers still decide the shape inside
@@ -74,19 +65,18 @@ with the server-only `NVIDIA_API_KEY` and the model id in `NVIDIA_MODEL`
   phase's steps in batches of twelve (`ENRICHMENT_BATCH_STEPS`), so a phase
   with more steps than one call can carry is written by several parallel calls
   rather than one that would run out of time.
-- **The compact retry** re-asks the outline for a leaner course with the
-  reasoning trace off, for the case where the first answer was truncated,
-  missed the contract, or ran long.
+- **The compact retry** re-asks the outline for a leaner course at `MINIMAL`
+  thinking, for the case where the first answer was truncated, missed the
+  contract, or ran long.
 - **A failed enrichment costs detail, not the plan.** The enrichment can only
   add a description and a resource; it can never move a step, rename it or
   change its date. A phase whose enrichment fails keeps the outline's
   objective as its step descriptions, so the plan is always complete.
 - The three stages share a hard 225-second application budget inside the
   240-second Tracks action limit: 160 s for the outline, 30 s for the compact
-  retry, and 30 s for enrichment. Every provider timeout is clamped to the
+  retry, and 45 s for enrichment. Every provider timeout is clamped to the
   remaining budget.
-- `NVIDIA_BASE_URL` is optional and overrides the API origin, for example
-  `http://localhost:8000/v1` for a self-hosted NIM.
+- `GEMINI_BASE_URL` is optional and overrides the API origin.
 
 To see the exact request that goes over the wire (system message, user message
 and the full JSON body) with test data, without a key or a network call:
@@ -136,7 +126,7 @@ It is not a substitute for real-device or authenticated end-to-end testing.
 Import the GitHub repository as a Next.js project. Set the three public variables
 from `.env.example`, set `NEXT_PUBLIC_SITE_URL` to the deployment's HTTPS origin,
 and add that origin's `/auth/callback` URL to Supabase's redirect allowlist. Also
-set `NVIDIA_API_KEY` and `NVIDIA_MODEL` as private runtime environment variables
+set `GEMINI_API_KEY` and `GEMINI_MODEL` as private runtime environment variables
 in Vercel; do not add either one to a `NEXT_PUBLIC_*` variable. Build with
 `npm run build`. Use the pinned Node version if supported by your host;
 otherwise verify the host's supported runtime with the checks above before release.
