@@ -88,6 +88,6 @@ function redirectWithCookies(response: NextResponse, url: URL) {
 
 export const config = {
   matcher: [
-    "/((?!api(?:/|$)|_next/static|_next/image|favicon.ico|auth/callback|\\.well-known/|(?:manifest\\.webmanifest|sw\\.js)$|.*\\.(?:woff2?|png|svg|ico)$).*)",
+    "/((?!api(?:/|$)|_vercel/|_next/static|_next/image|favicon.ico|auth/callback|\\.well-known/|(?:manifest\\.webmanifest|sw\\.js)$|.*\\.(?:woff2?|png|svg|ico)$).*)",
   ],
 };

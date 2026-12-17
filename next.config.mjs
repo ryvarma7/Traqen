@@ -19,13 +19,16 @@ if (supabaseOrigin) {
   // Realtime upgrades to wss:// on the same host.
   connectSrc.push(`wss://${supabaseOrigin.replace(/^https:\/\//, "")}`);
 }
+// Vercel Analytics/Speed Insights debug scripts are loaded cross-origin in
+// dev only; production serves both scripts same-origin under /_vercel/.
+if (isDev) connectSrc.push("https://va.vercel-scripts.com");
 
 // 'unsafe-inline' is required in script-src: Next.js inlines bootstrap and
 // hydration payloads. 'unsafe-eval' is dev-only (React Refresh / HMR).
 const scriptSrc = [
   "'self'",
   "'unsafe-inline'",
-  ...(isDev ? ["'unsafe-eval'"] : []),
+  ...(isDev ? ["'unsafe-eval'", "https://va.vercel-scripts.com"] : []),
 ];
 
 const csp = [

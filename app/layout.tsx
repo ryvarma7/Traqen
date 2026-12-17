@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Raleway } from "next/font/google";
 import ServiceWorkerRegister from "@/components/service-worker";
 import { ProfileProvider } from "@/lib/profile-store";
@@ -65,6 +67,8 @@ export default function RootLayout({
             <ProfileRenameModal />
           </ProfileProvider>
           <ServiceWorkerRegister />
+          <Analytics />
+          <SpeedInsights />
           <Toaster position="top-right" toastOptions={{
             classNames: {
               toast: "!rounded-card !border !border-border !bg-card-hover !text-foreground !text-sm !shadow-modal !p-3.5 !gap-3",
