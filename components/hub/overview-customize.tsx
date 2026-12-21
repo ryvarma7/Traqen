@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronDown,
@@ -13,140 +12,20 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
 import { ModalShell } from "@/components/shared/modal-shell";
 import { useMotionPreferences } from "@/components/shared/motion-provider";
-import { saveOverviewPreferences } from "@/lib/actions/overview";
+import { useOverview } from "@/components/hub/overview-context";
 import { haptics } from "@/lib/haptics";
 import { useIsMobile } from "@/lib/hooks";
 import { blurIn, blurInTransition } from "@/lib/motion";
-import {
-  OVERVIEW_SECTION_LABELS,
-  OVERVIEW_SECTION_KEYS,
-  sanitizeOverviewHalf,
-  sanitizeOverviewOrder,
-  type OverviewSectionKey,
-} from "@/lib/overview";
+import { OVERVIEW_SECTION_LABELS } from "@/lib/overview";
 import { cn } from "@/lib/utils";
 
-export type OverviewCustomizeProps = {
-  initialHidden: string[];
-  initialOrder: string[];
-  initialHalf: string[];
-};
-
-/**
- * "Customize" trigger + modal for choosing which hub sections appear and in
- * what order. Changes save optimistically: local state updates instantly, the
- * server action queues in order, and a failed save reverts to the last
- * confirmed layout with an error toast.
- */
-export function OverviewCustomize({
-  initialHidden,
-  initialOrder,
-  initialHalf,
-}: OverviewCustomizeProps) {
-  const router = useRouter();
+export function OverviewCustomize() {
   const isMobile = useIsMobile();
   const reducedMotion = useMotionPreferences();
-
-  const [open, setOpen] = React.useState(false);
-  const [order, setOrder] = React.useState<OverviewSectionKey[]>(() =>
-    sanitizeOverviewOrder(initialOrder) as OverviewSectionKey[]
-  );
-  const [hidden, setHidden] = React.useState<Set<OverviewSectionKey>>(
-    () => new Set(initialHidden.filter(isSectionKey))
-  );
-  const [half, setHalf] = React.useState<Set<OverviewSectionKey>>(
-    () => new Set(sanitizeOverviewHalf(initialHalf).filter(isSectionKey))
-  );
-
-  // Last layout the server confirmed; the rollback point on save failure.
-  const savedRef = React.useRef({
-    order: sanitizeOverviewOrder(initialOrder) as OverviewSectionKey[],
-    hidden: new Set(initialHidden.filter(isSectionKey)),
-    half: new Set(sanitizeOverviewHalf(initialHalf).filter(isSectionKey)),
-  });
-  const chainRef = React.useRef<Promise<void>>(Promise.resolve());
-  const revisionRef = React.useRef(0);
-
-  React.useEffect(() => {
-    if (open) return;
-    const nextOrder = sanitizeOverviewOrder(initialOrder) as OverviewSectionKey[];
-    const nextHidden = new Set(initialHidden.filter(isSectionKey));
-    const nextHalf = new Set(sanitizeOverviewHalf(initialHalf).filter(isSectionKey));
-    savedRef.current = { order: nextOrder, hidden: nextHidden, half: nextHalf };
-    setOrder(nextOrder);
-    setHidden(nextHidden);
-    setHalf(nextHalf);
-  }, [initialOrder, initialHidden, initialHalf, open]);
-
-  const persist = (
-    nextOrder: OverviewSectionKey[],
-    nextHidden: Set<OverviewSectionKey>,
-    nextHalf: Set<OverviewSectionKey>
-  ) => {
-    const revision = ++revisionRef.current;
-    const payload = {
-      hidden: OVERVIEW_SECTION_KEYS.filter((k) => nextHidden.has(k)),
-      order: nextOrder,
-      half: OVERVIEW_SECTION_KEYS.filter((k) => nextHalf.has(k)),
-    };
-
-    chainRef.current = chainRef.current.then(async () => {
-      let result: { error?: string };
-      try {
-        result = await saveOverviewPreferences(payload);
-      } catch {
-        result = { error: "We couldn't save your overview layout. Please try again." };
-      }
-
-      if (result.error) {
-        if (revision === revisionRef.current) {
-          setOrder(savedRef.current.order);
-          setHidden(new Set(savedRef.current.hidden));
-          setHalf(new Set(savedRef.current.half));
-          haptics.error();
-          toast.error(result.error);
-        }
-        return;
-      }
-
-      savedRef.current = { order: payload.order, hidden: new Set(payload.hidden), half: new Set(payload.half) };
-      if (revision === revisionRef.current) {
-        toast.success("Overview saved", { id: "overview-save" });
-        router.refresh();
-      }
-    });
-  };
-
-  const toggleSection = (key: OverviewSectionKey) => {
-    haptics.tap();
-    const next = new Set(hidden);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    setHidden(next);
-    persist(order, next, half);
-  };
-
-  const toggleHalf = (key: OverviewSectionKey) => {
-    haptics.tap();
-    const next = new Set(half);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    setHalf(next);
-    persist(order, hidden, next);
-  };
-
-  const moveSection = (index: number, delta: -1 | 1) => {
-    const target = index + delta;
-    if (target < 0 || target >= order.length) return;
-    haptics.tap();
-    const next = [...order];
-    [next[index], next[target]] = [next[target], next[index]];
-    setOrder(next);
-    persist(next, hidden, half);
-  };
+  const { open, setOpen, order, hidden, half, toggleSection, toggleHalf, moveSection } =
+    useOverview();
 
   return (
     <>
@@ -276,8 +155,4 @@ export function OverviewCustomize({
       </ModalShell>
     </>
   );
-}
-
-function isSectionKey(value: string): value is OverviewSectionKey {
-  return (OVERVIEW_SECTION_KEYS as readonly string[]).includes(value);
 }

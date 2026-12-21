@@ -25,15 +25,9 @@ const QUICK_ACTIONS = [
 export function HubHeader({
   greeting,
   name,
-  overviewHidden = [],
-  overviewOrder = [],
-  overviewHalf = [],
 }: {
   greeting: string;
   name?: string;
-  overviewHidden?: string[];
-  overviewOrder?: string[];
-  overviewHalf?: string[];
 }) {
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3 sm:gap-4">
@@ -55,11 +49,7 @@ export function HubHeader({
             <span className="sm:hidden">{short}</span>
           </Link>
         ))}
-        <OverviewCustomize
-          initialHidden={overviewHidden}
-          initialOrder={overviewOrder}
-          initialHalf={overviewHalf}
-        />
+        <OverviewCustomize />
       </div>
     </div>
   );
