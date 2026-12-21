@@ -36,38 +36,8 @@ import {
 export const dynamic = "force-dynamic";
 export const maxDuration = 240;
 
-const GREETINGS = [
-  "What's on track",
-  "What's next",
-  "How's the progress",
-  "Where are we at",
-  "What's the plan",
-  "How's everything going",
-  "What are we working on",
-  "What are we tracking",
-  "Ready to track",
-  "Ready to make progress",
-  "Let's check in",
-  "Let's see the progress",
-  "How's it going",
-  "What's happening",
-  "What are we building",
-  "How are we doing",
-  "Where are we with things",
-  "Let's get on track",
-  "Back to tracking",
-  "Ready for a quick check in",
-  "How's your day going",
-  "What's on your plate",
-  "What are we getting done",
-  "What's your focus today",
-  "What are you up to",
-  "What's the move",
-  "What's happening today",
-  "Where should we start",
-  "What's your goal today",
-  "What are we tackling today",
-];
+/** Fixed overview caption — one themed line for every session, never random. */
+const HUB_CAPTION = "What's on track";
 
 export default async function HubPage({
   searchParams,
@@ -136,7 +106,7 @@ export default async function HubPage({
   const needsName = !hasEnteredName;
   const username = profileUsername ?? "there";
 
-  const greeting = GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+  const greeting = HUB_CAPTION;
 
   const trackTitles = new Map(tracks.map((t) => [t.id, t.title]));
 
