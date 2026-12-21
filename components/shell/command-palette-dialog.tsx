@@ -249,9 +249,9 @@ export function CommandPaletteDialog({
       panelClassName={isMobile ? undefined : "md:max-w-[560px] md:max-h-[70dvh]"}
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        {/* Search / capture input — faint success-tinted outline and text */}
-        <div className="mx-3 mt-3 flex items-center gap-3 rounded-field border border-success-border/60 bg-success-soft/25 px-4 py-2 transition-colors focus-within:border-success/50 focus-within:bg-success-soft/40">
-          <Search className="h-4 w-4 shrink-0 text-success/70" strokeWidth={1.75} aria-hidden />
+        {/* Search / capture input — faint lime outline and text */}
+        <div className="mx-3 mt-3 flex items-center gap-3 rounded-field border border-accent/25 bg-accent-soft/50 px-4 py-2 transition-colors focus-within:border-accent/45 focus-within:bg-accent-soft/80">
+          <Search className="h-4 w-4 shrink-0 text-accent/70" strokeWidth={1.75} aria-hidden />
           <input
             ref={inputRef}
             type="text"
@@ -283,7 +283,7 @@ export function CommandPaletteDialog({
             autoComplete="off"
             spellCheck={false}
             disabled={submitting}
-            className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-success placeholder:text-success/45"
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-accent placeholder:text-accent/45"
           />
           {isCapture && (
             <span className="shrink-0 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-2xs font-medium text-muted-foreground">

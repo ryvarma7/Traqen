@@ -59,11 +59,11 @@ export function AppSidebar() {
           }}
           aria-label="Search or quick add (Ctrl+K)"
           title="Search (Ctrl+K)"
-          className="nav-item mb-1 min-h-11 w-full justify-center border border-success-border/60 bg-success-soft/25 px-0 text-success hover:bg-success-soft/40 lg:justify-start lg:px-2.5"
+          className="nav-item mb-1 min-h-11 w-full justify-center border border-accent/25 bg-accent-soft/50 px-0 !text-accent hover:bg-accent-soft/80 lg:justify-start lg:px-2.5"
         >
-          <Search className="h-4 w-4 shrink-0 text-success/70" strokeWidth={1.75} aria-hidden />
+          <Search className="h-4 w-4 shrink-0 text-accent/70" strokeWidth={1.75} aria-hidden />
           <span className="hidden flex-1 truncate text-left lg:inline">Search</span>
-          <kbd className="hidden rounded border border-success-border/60 bg-transparent px-1.5 py-0.5 font-sans text-2xs text-success/60 lg:inline">
+          <kbd className="hidden rounded border border-accent/25 bg-transparent px-1.5 py-0.5 font-sans text-2xs !text-accent/60 lg:inline">
             Ctrl K
           </kbd>
         </motion.button>

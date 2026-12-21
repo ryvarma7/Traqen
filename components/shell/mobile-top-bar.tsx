@@ -37,9 +37,9 @@ export function MobileTopBar() {
             haptics.tap();
             openCommandPalette();
           }}
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-success-border/60 bg-success-soft/25 text-success/80 transition-colors hover:bg-success-soft/40 hover:text-success"
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-accent/25 bg-accent-soft/50 text-accent/80 transition-colors hover:bg-accent-soft/80 hover:text-accent"
         >
-          <Search className="h-4 w-4 text-success/70" strokeWidth={1.75} aria-hidden />
+          <Search className="h-4 w-4 text-accent/70" strokeWidth={1.75} aria-hidden />
         </button>
         <ProfileMenu />
       </div>
