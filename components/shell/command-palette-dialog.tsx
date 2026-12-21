@@ -249,9 +249,9 @@ export function CommandPaletteDialog({
       panelClassName={isMobile ? undefined : "md:max-w-[560px] md:max-h-[70dvh]"}
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        {/* Search / capture input */}
-        <div className="flex items-center gap-3 px-4 py-3">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+        {/* Search / capture input — faint green surface so the bar pops */}
+        <div className="mx-3 mt-3 flex items-center gap-3 rounded-field border border-emerald-400/25 bg-emerald-400/[0.08] px-4 py-2 transition-colors focus-within:border-emerald-400/45 focus-within:bg-emerald-400/[0.12]">
+          <Search className="h-4 w-4 shrink-0 text-emerald-300/80" strokeWidth={1.75} aria-hidden />
           <input
             ref={inputRef}
             type="text"
@@ -283,7 +283,7 @@ export function CommandPaletteDialog({
             autoComplete="off"
             spellCheck={false}
             disabled={submitting}
-            className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground/70"
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-emerald-200/40"
           />
           {isCapture && (
             <span className="shrink-0 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-2xs font-medium text-muted-foreground">
@@ -296,6 +296,7 @@ export function CommandPaletteDialog({
         </div>
 
         <div className="mx-4 h-px shrink-0 bg-white/[0.08]" aria-hidden />
+
 
         {/* Live parse preview in capture mode */}
         {isCapture && showQuickAdd && hasChips && (
