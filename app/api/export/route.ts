@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getVerifiedUser } from "@/lib/supabase/auth";
 import { serializeCsv } from "@/lib/csv";
+import { stripIdentifiers } from "@/lib/export";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
@@ -9,7 +10,6 @@ const EXPORT_TYPES = ["jobs", "hackathons", "tasks", "notes", "tracks", "all"] a
 type ExportType = (typeof EXPORT_TYPES)[number];
 
 const JOB_COLUMNS = [
-  "id",
   "company",
   "role_type",
   "status",
@@ -35,7 +35,6 @@ const JOB_COLUMNS = [
 ] as const;
 
 const HACKATHON_COLUMNS = [
-  "id",
   "hackathon_name",
   "organizing_company",
   "type",
@@ -64,7 +63,6 @@ const HACKATHON_COLUMNS = [
 ] as const;
 
 const TASK_COLUMNS = [
-  "id",
   "title",
   "description",
   "notes",
@@ -79,7 +77,6 @@ const TASK_COLUMNS = [
 ] as const;
 
 const NOTE_COLUMNS = [
-  "id",
   "title",
   "content",
   "pinned",
@@ -90,7 +87,6 @@ const NOTE_COLUMNS = [
 ] as const;
 
 const TRACK_COLUMNS = [
-  "id",
   "title",
   "description",
   "start_date",
@@ -110,7 +106,9 @@ function flattenRows(
     for (const column of columns) {
       const value = row[column];
       out[column] =
-        value !== null && typeof value === "object" ? JSON.stringify(value) : value;
+        value !== null && typeof value === "object"
+          ? JSON.stringify(stripIdentifiers(value))
+          : value;
     }
     return out;
   });
@@ -176,13 +174,13 @@ export async function GET(request: Request) {
     const bundle = {
       app: "Traqen",
       exportedAt: new Date().toISOString(),
-      job_applications: jobs.data ?? [],
-      hackathons: hackathons.data ?? [],
-      tasks: tasks.data ?? [],
-      notes: notes.data ?? [],
-      learning_tracks: tracks.data ?? [],
-      track_phases: phases.data ?? [],
-      track_items: items.data ?? [],
+      job_applications: stripIdentifiers(jobs.data ?? []),
+      hackathons: stripIdentifiers(hackathons.data ?? []),
+      tasks: stripIdentifiers(tasks.data ?? []),
+      notes: stripIdentifiers(notes.data ?? []),
+      learning_tracks: stripIdentifiers(tracks.data ?? []),
+      track_phases: stripIdentifiers(phases.data ?? []),
+      track_items: stripIdentifiers(items.data ?? []),
     };
 
     return new NextResponse(JSON.stringify(bundle, null, 2), {

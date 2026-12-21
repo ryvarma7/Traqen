@@ -6,6 +6,7 @@ const { createLoader, root } = require("./helpers/load-ts.cjs");
 
 const loadTs = createLoader();
 const { parseCsv, serializeCsv, csvToObjects } = loadTs("lib/csv.ts");
+const { stripIdentifiers } = loadTs("lib/export.ts");
 
 test("parseCsv handles plain rows, CRLF and LF", () => {
   assert.deepEqual(parseCsv("a,b\r\n1,2\r\n"), [
@@ -64,6 +65,67 @@ test("csvToObjects maps rows by headers with empty defaults", () => {
     { company: "Acme", status: "Applied" },
     { company: "Beta", status: "" },
   ]);
+});
+
+test("stripIdentifiers removes internal ids at every depth and keeps data", () => {
+  const job = {
+    id: "job-1",
+    user_id: "user-1",
+    company: "Acme",
+    status: "Applied",
+    calendar_token: "tok",
+    email_internal: "me@example.com",
+    interviews: [
+      { id: "round-1", date: "2026-11-10", round: "Screen", outcome: "Passed" },
+      { id: "round-2", date: "2026-12-01", round: "Technical", outcome: "Pending" },
+    ],
+  };
+  const stripped = stripIdentifiers(job);
+  assert.deepEqual(stripped, {
+    company: "Acme",
+    status: "Applied",
+    interviews: [
+      { date: "2026-11-10", round: "Screen", outcome: "Passed" },
+      { date: "2026-12-01", round: "Technical", outcome: "Pending" },
+    ],
+  });
+
+  const bundle = {
+    track_phases: [{ id: "p1", track_id: "t1", title: "Phase 1", phase_id: "p1" }],
+    track_items: [{ id: "i1", track_id: "t1", phase_id: "p1", title: "Step 1", done: true }],
+    learning_tracks: [{ id: "t1", title: "Learn Rust", end_date: "2027-01-01" }],
+  };
+  assert.deepEqual(stripIdentifiers(bundle), {
+    track_phases: [{ title: "Phase 1" }],
+    track_items: [{ title: "Step 1", done: true }],
+    learning_tracks: [{ title: "Learn Rust", end_date: "2027-01-01" }],
+  });
+
+  // Arrays of primitives, nulls and primitives pass through untouched.
+  assert.deepEqual(stripIdentifiers([1, null, "x"]), [1, null, "x"]);
+  assert.equal(stripIdentifiers(null), null);
+  assert.equal(stripIdentifiers("plain"), "plain");
+  // Non-id keys that merely contain "id" are kept.
+  assert.deepEqual(stripIdentifiers({ identity: "a", grid: 2, id: "x" }), {
+    identity: "a",
+    grid: 2,
+  });
+});
+
+test("export CSV column arrays contain no id columns", () => {
+  const source = fs.readFileSync(path.join(root, "app/api/export/route.ts"), "utf8");
+  const arrays = ["JOB_COLUMNS", "HACKATHON_COLUMNS", "TASK_COLUMNS", "NOTE_COLUMNS", "TRACK_COLUMNS"];
+  for (const name of arrays) {
+    const match = source.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\] as const;`));
+    assert.ok(match, `${name} not found`);
+    const entries = [...match[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(entries.length > 0, `${name} is empty`);
+    for (const entry of entries) {
+      assert.equal(entry === "id" || entry.endsWith("_id"), false, `${name} has ${entry}`);
+    }
+  }
+  // JSON bundle and CSV flattening both sanitize.
+  assert.match(source, /stripIdentifiers\(/);
 });
 
 test("export route is auth-scoped and supports CSV and JSON bundle", () => {

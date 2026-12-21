@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Briefcase, ClipboardList, GraduationCap, StickyNote } from "lucide-react";
+import { OverviewCustomize } from "@/components/hub/overview-customize";
 
 const QUICK_ACTIONS = [
   {
@@ -21,7 +22,17 @@ const QUICK_ACTIONS = [
  * create sheet (see `usePendingCreate`). Labels collapse to just the noun
  * once the row gets tight.
  */
-export function HubHeader({ greeting, name }: { greeting: string; name?: string }) {
+export function HubHeader({
+  greeting,
+  name,
+  overviewHidden = [],
+  overviewOrder = [],
+}: {
+  greeting: string;
+  name?: string;
+  overviewHidden?: string[];
+  overviewOrder?: string[];
+}) {
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3 sm:gap-4">
       <div className="min-w-0">
@@ -42,6 +53,10 @@ export function HubHeader({ greeting, name }: { greeting: string; name?: string 
             <span className="sm:hidden">{short}</span>
           </Link>
         ))}
+        <OverviewCustomize
+          initialHidden={overviewHidden}
+          initialOrder={overviewOrder}
+        />
       </div>
     </div>
   );

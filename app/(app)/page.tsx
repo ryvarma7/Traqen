@@ -1,3 +1,4 @@
+import * as React from "react";
 import { redirect } from "next/navigation";
 import { ApplicationsPanel, type HubApplication } from "@/components/hub/applications-panel";
 import {
@@ -17,6 +18,7 @@ import { RouteView } from "@/components/shell/route-view";
 import { buildCalendarEvents, groupByDate } from "@/lib/calendar";
 import { daysUntil } from "@/lib/dates";
 import { collectActivityDates, SUBMITTED_HACKATHON_STATUSES, SUBMITTED_JOB_STATUSES } from "@/lib/momentum";
+import { parseOverviewPreferences } from "@/lib/overview";
 import { priorityRank } from "@/lib/priority";
 import { createClient } from "@/lib/supabase/server";
 import { getVerifiedUser } from "@/lib/supabase/auth";
@@ -527,44 +529,93 @@ export default async function HubPage({
     }))
     .sort(bySoonest);
 
+  // ── Overview layout ──────────────────────────────────────────────────────
+  // Every section is computed above regardless of visibility, so hiding one
+  // never breaks a derivation another section depends on.
+  const { hidden: overviewHidden, order: overviewOrder } =
+    parseOverviewPreferences(preferences);
+  const visibleSections = overviewOrder.filter((key) => !overviewHidden.includes(key));
+
+  const renderSection = (key: string) => {
+    switch (key) {
+      case "attention":
+        return <AttentionStrip items={attention} />;
+      case "tracks_hero":
+        // The one control on the dashboard: finish the step you are about
+        // to do. The rest of the track surfaces are a briefing.
+        return <TracksHero focus={hubFocus} />;
+      case "tasks":
+        return <TasksPanel tasks={openTasks} />;
+      case "applications":
+        return <ApplicationsPanel jobs={hubJobs} hackathons={hubHackathons} />;
+      case "tracks":
+        return <TracksPanel tracks={hubTrackRows} />;
+      case "momentum":
+        return (
+          <MomentumCard
+            activityByDate={activityByDate}
+            appliedDates={appliedDates}
+            weeklyGoal={weeklyGoal}
+          />
+        );
+      case "calendar":
+        return <CalendarTimeline eventsByDate={Object.fromEntries(groupByDate(events))} />;
+      case "notes":
+        return <NotesCarousel notes={notes} />;
+      default:
+        return null;
+    }
+  };
+
+  // Tasks + Applications share one two-column row only when they are adjacent
+  // in the user's order; if either is hidden the other renders full width.
+  const sectionNodes: React.ReactNode[] = [];
+  for (let i = 0; i < visibleSections.length; i++) {
+    const key = visibleSections[i];
+    const next = visibleSections[i + 1];
+    const paired =
+      (key === "tasks" && next === "applications") ||
+      (key === "applications" && next === "tasks");
+
+    if (paired) {
+      /* `minmax(0,1fr)` is load-bearing: the default implicit `auto` column
+          is floored at its items' min-content, and a `truncate` span is
+          `white-space: nowrap`, so its min-content is the full unwrapped
+          text. That floor pushed the column wider than the phone viewport.
+
+          Stacked, the panels are already separated by their own `mb-4`, so the
+          row gap only applies to the two-column desktop layout — otherwise a
+          phone would see 32px between two panels that read as one column. */
+      sectionNodes.push(
+        <div
+          key={`${key}-${next}`}
+          className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-0 md:grid-cols-2 md:items-start"
+        >
+          {renderSection(key)}
+          {renderSection(next)}
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    sectionNodes.push(<React.Fragment key={key}>{renderSection(key)}</React.Fragment>);
+  }
+
   return (
     <RouteView>
       <div>
         <PostLoginLoader initiallyActive={justSignedIn === "1"} />
         <NameEntryGate needsName={needsName} />
 
-        <HubHeader greeting={greeting} name={hasEnteredName ? username : undefined} />
-
-        <AttentionStrip items={attention} />
-
-        {/* The one control on the dashboard: finish the step you are about
-            to do. The rest of the track surfaces are a briefing. */}
-        <TracksHero focus={hubFocus} />
-
-        {/* `minmax(0,1fr)` is load-bearing: the default implicit `auto` column
-            is floored at its items' min-content, and a `truncate` span is
-            `white-space: nowrap`, so its min-content is the full unwrapped
-            text. That floor pushed the column wider than the phone viewport.
-
-            Stacked, the panels are already separated by their own `mb-4`, so the
-            row gap only applies to the two-column desktop layout — otherwise a
-            phone would see 32px between two panels that read as one column. */}
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-0 md:grid-cols-2 md:items-start">
-          <TasksPanel tasks={openTasks} />
-          <ApplicationsPanel jobs={hubJobs} hackathons={hubHackathons} />
-        </div>
-
-        <TracksPanel tracks={hubTrackRows} />
-
-        <MomentumCard
-          activityByDate={activityByDate}
-          appliedDates={appliedDates}
-          weeklyGoal={weeklyGoal}
+        <HubHeader
+          greeting={greeting}
+          name={hasEnteredName ? username : undefined}
+          overviewHidden={overviewHidden}
+          overviewOrder={overviewOrder}
         />
 
-        <CalendarTimeline eventsByDate={Object.fromEntries(groupByDate(events))} />
-
-        <NotesCarousel notes={notes} />
+        {sectionNodes}
       </div>
     </RouteView>
   );
