@@ -982,7 +982,7 @@ create index if not exists idx_learning_plan_usage_user_id
 -- ---------------------------------------------------------------------------
 revoke all on public.profiles from anon, authenticated;
 grant select (id, username, preferences, calendar_token) on public.profiles to authenticated;
-grant update (username, preferences) on public.profiles to authenticated;
+grant update (id, username, preferences) on public.profiles to authenticated;
 revoke all on public.dropdown_options, public.job_applications, public.hackathons,
   public.tasks, public.notes, public.learning_tracks, public.track_phases,
   public.track_items, public.learning_plan_usage from anon, authenticated;

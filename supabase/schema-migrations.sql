@@ -887,7 +887,7 @@ create policy "Users can view own learning plan usage"
 -- the ability to write them, while application reads can only see display data.
 revoke all on public.profiles from anon, authenticated;
 grant select (id, username, preferences, calendar_token) on public.profiles to authenticated;
-grant update (username, preferences) on public.profiles to authenticated;
+grant update (id, username, preferences) on public.profiles to authenticated;
 
 revoke all on public.dropdown_options, public.job_applications, public.hackathons,
   public.tasks, public.notes, public.learning_tracks, public.track_phases,
