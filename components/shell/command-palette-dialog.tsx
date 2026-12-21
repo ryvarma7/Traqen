@@ -283,7 +283,7 @@ export function CommandPaletteDialog({
             autoComplete="off"
             spellCheck={false}
             disabled={submitting}
-            className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-accent placeholder:text-accent/45"
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-accent outline-none placeholder:text-accent/45 focus:outline-none focus-visible:outline-none"
           />
           {isCapture && (
             <span className="shrink-0 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-2xs font-medium text-muted-foreground">
