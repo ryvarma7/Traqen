@@ -7,6 +7,7 @@ import { getVerifiedUser } from "@/lib/supabase/auth";
 import { safeActionError } from "@/lib/action-errors";
 import { isValidDateOnly } from "@/lib/dates";
 import { HACKATHON_STATUSES, JOB_STATUSES, PRIORITIES } from "@/lib/types";
+import { sanitizeChecklist, type SubmissionChecklist } from "@/lib/submission-checklist";
 
 type ActionResult = { error?: string };
 
@@ -19,10 +20,10 @@ const DATE_FIELDS = [
 ] as const;
 const idSchema = z.string().uuid();
 
-const optionalText = () =>
+const optionalText = (max = 5000) =>
   z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
-    z.string().max(5000).optional()
+    z.string().max(max).optional()
   );
 const optionalDate = () =>
   z.preprocess(
@@ -54,10 +55,48 @@ const optionalUrl = () =>
       .optional()
   );
 
+const interviewRoundSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    date: z.preprocess(
+      (value) => (value === "" || value == null ? undefined : value),
+      z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .refine(isValidDateOnly, "Expected a real calendar date")
+        .optional()
+    ),
+    round: z.string().max(200).optional(),
+    outcome: z.string().max(50).optional(),
+    questions: z.string().max(5000).optional(),
+    notes: z.string().max(5000).optional(),
+  })
+  .transform((round) => ({
+    id: round.id,
+    date: round.date ?? "",
+    round: round.round?.trim() ?? "",
+    outcome: round.outcome?.trim() ?? "",
+    questions: round.questions ?? "",
+    notes: round.notes ?? "",
+  }));
+
+const interviewsSchema = z.preprocess(
+  (value) => (value == null || value === "" ? [] : value),
+  z.array(interviewRoundSchema).max(50)
+);
+
+const checklistSchema = z.preprocess(
+  (value) => sanitizeChecklist(value),
+  z.record(z.string(), z.boolean())
+);
+
 const jobSchema = z.object({
   company: z.string().trim().min(1).max(500),
   role_type: optionalText(), stage_detail: optionalText(), location_mode: optionalText(),
   source: optionalText(), contact_person: optionalText(), notes: optionalText(),
+  resume_version: optionalText(200),
+  job_description: optionalText(20000),
+  interviews: interviewsSchema,
   status: z.enum(JOB_STATUSES), priority: z.enum(PRIORITIES),
   start_date: optionalDate(), end_date: optionalDate(), deadline: optionalDate(),
   applied_date: optionalDate(), follow_up_date: optionalDate(),
@@ -75,6 +114,7 @@ const hackathonSchema = z.object({
   start_date: optionalDate(), end_date: optionalDate(), deadline: optionalDate(),
   applied_date: optionalDate(), follow_up_date: optionalDate(),
   application_link: optionalUrl(), project_link: optionalUrl(),
+  submission_checklist: checklistSchema,
 });
 
 /** Empty strings/undefined from the form become nulls for Postgres.
@@ -86,6 +126,13 @@ function normalize(values: Record<string, unknown>): Record<string, unknown> {
   for (const [key, value] of Object.entries(values)) {
     if (key === "team_size") {
       out[key] = value === "" || value == null ? null : Number(value);
+    } else if (key === "interviews") {
+      out[key] = Array.isArray(value) ? value : [];
+    } else if (key === "submission_checklist") {
+      out[key] =
+        value && typeof value === "object" && !Array.isArray(value)
+          ? value
+          : {};
     } else if ((DATE_FIELDS as readonly string[]).includes(key)) {
       out[key] = value || null;
     } else if (typeof value === "string" && value.trim() === "") {
@@ -184,6 +231,41 @@ export async function saveHackathon(
 
   if (result.error) return { error: safeActionError(result.error, "Unable to save this hackathon.") };
   if (id && !result.data) return { error: "That hackathon no longer exists." };
+  revalidatePath("/");
+  revalidatePath("/applications");
+  return {};
+}
+
+/** Quick-save for the submission checklist checkboxes. Only canonical keys are
+ *  kept; unknown keys are ignored so stale client state cannot write junk. */
+export async function saveHackathonChecklist(
+  id: string,
+  checklist: Record<string, boolean>
+): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await getVerifiedUser(supabase);
+  if (!user) return { error: "Your session has expired. Please sign in again." };
+  if (!idSchema.safeParse(id).success) {
+    return { error: "Unable to save this checklist." };
+  }
+
+  const parsed = checklistSchema.safeParse(checklist);
+  if (!parsed.success) return { error: "Unable to save this checklist." };
+
+  const { data, error } = await supabase
+    .from("hackathons")
+    .update({
+      submission_checklist: parsed.data as SubmissionChecklist,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .select("id")
+    .maybeSingle();
+  if (error) return { error: safeActionError(error, "Unable to save this checklist.") };
+  if (!data) return { error: "That hackathon no longer exists." };
   revalidatePath("/");
   revalidatePath("/applications");
   return {};

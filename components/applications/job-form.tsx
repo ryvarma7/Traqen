@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { useForm, type Path, type UseFormRegister } from "react-hook-form";
+import { useFieldArray, useForm, type Path, type UseFormRegister } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -23,6 +23,17 @@ import { JOB_STATUSES, PRIORITIES, type JobApplication } from "@/lib/types";
 
 const url = z.union([z.literal(""), z.string().url("Enter a valid URL")]);
 
+const INTERVIEW_OUTCOMES = ["Pending", "Passed", "Rejected", "No response"] as const;
+
+const interviewRoundSchema = z.object({
+  id: z.string().min(1),
+  date: z.string().optional(),
+  round: z.string().optional(),
+  outcome: z.string().optional(),
+  questions: z.string().optional(),
+  notes: z.string().optional(),
+});
+
 const schema = z.object({
   company: z.string().min(1, "Company is required"),
   role_type: z.string().optional(),
@@ -38,6 +49,9 @@ const schema = z.object({
   application_link: url.optional(),
   source: z.string().optional(),
   contact_person: z.string().optional(),
+  resume_version: z.string().optional(),
+  job_description: z.string().optional(),
+  interviews: z.array(interviewRoundSchema).default([]),
   notes: z.string().optional(),
 });
 
@@ -75,9 +89,35 @@ export function JobForm({
       application_link: item?.application_link ?? "",
       source: item?.source ?? "",
       contact_person: item?.contact_person ?? "",
+      resume_version: item?.resume_version ?? "",
+      job_description: item?.job_description ?? "",
+      interviews: (item?.interviews ?? []).map((round) => ({
+        id: round.id,
+        date: round.date ?? "",
+        round: round.round ?? "",
+        outcome: round.outcome ?? "Pending",
+        questions: round.questions ?? "",
+        notes: round.notes ?? "",
+      })),
       notes: item?.notes ?? "",
     },
   });
+
+  const { fields: rounds, append: addRound, remove: removeRound } = useFieldArray({
+    control,
+    name: "interviews",
+  });
+
+  const onAddRound = () => {
+    addRound({
+      id: crypto.randomUUID(),
+      date: "",
+      round: "",
+      outcome: "Pending",
+      questions: "",
+      notes: "",
+    });
+  };
 
   const onSubmit = async (data: FormData) => {
     setError(null);
@@ -207,6 +247,110 @@ export function JobForm({
           <Label htmlFor="contact_person">Contact person</Label>
           <Input id="contact_person" {...register("contact_person")} />
         </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="resume_version">Resume version</Label>
+        <Input id="resume_version" placeholder="v3 – ML focus" {...register("resume_version")} />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="job_description">Job description</Label>
+        <Textarea
+          id="job_description"
+          rows={4}
+          placeholder="Paste the posting here so it doesn't disappear"
+          {...register("job_description")}
+        />
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <Label>Interview rounds</Label>
+          <Button type="button" variant="outline" size="sm" onClick={onAddRound}>
+            Add round
+          </Button>
+        </div>
+        {rounds.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            No interview rounds logged yet.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {rounds.map((field, index) => (
+              <div
+                key={field.id}
+                className="glass-section space-y-3 rounded-card p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Round {index + 1}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removeRound(index)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`interviews.${index}.date`}>Date</Label>
+                    <Input
+                      id={`interviews.${index}.date`}
+                      type="date"
+                      className="font-mono text-xs"
+                      {...register(`interviews.${index}.date`)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`interviews.${index}.outcome`}>Outcome</Label>
+                    <Select
+                      id={`interviews.${index}.outcome`}
+                      {...register(`interviews.${index}.outcome`)}
+                    >
+                      {INTERVIEW_OUTCOMES.map((outcome) => (
+                        <option key={outcome} value={outcome}>
+                          {outcome}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor={`interviews.${index}.round`}>Round</Label>
+                  <Input
+                    id={`interviews.${index}.round`}
+                    placeholder="e.g. Round 1 – Screen"
+                    {...register(`interviews.${index}.round`)}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor={`interviews.${index}.questions`}>Questions asked</Label>
+                  <Textarea
+                    id={`interviews.${index}.questions`}
+                    rows={2}
+                    {...register(`interviews.${index}.questions`)}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor={`interviews.${index}.notes`}>Notes</Label>
+                  <Textarea
+                    id={`interviews.${index}.notes`}
+                    rows={2}
+                    {...register(`interviews.${index}.notes`)}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="space-y-1.5">

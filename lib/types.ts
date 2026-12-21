@@ -14,7 +14,23 @@ export type JobApplication = {
   application_link: string | null;
   source: string | null;
   contact_person: string | null;
+  salary_range?: string | null;
+  next_action?: string | null;
+  resume_version: string | null;
+  job_description: string | null;
+  interviews: InterviewRound[];
   notes: string | null;
+};
+
+/** One interview round logged on a job application. */
+export type InterviewRound = {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  round: string;
+  outcome: string;
+  questions: string;
+  notes: string;
 };
 
 export type Hackathon = {
@@ -40,6 +56,8 @@ export type Hackathon = {
   source: string | null;
   result_rank: string | null;
   project_link: string | null;
+  /** Map of checklist item key -> true when checked. */
+  submission_checklist: Record<string, boolean>;
   notes: string | null;
 };
 

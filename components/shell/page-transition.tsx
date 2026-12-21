@@ -4,6 +4,8 @@ import { AppSidebar } from "@/components/shell/app-sidebar";
 import { MobileTabBar } from "@/components/shell/mobile-tab-bar";
 import { MobileTopBar } from "@/components/shell/mobile-top-bar";
 import { NavLoader } from "@/components/shell/nav-loader";
+import { openCommandPalette } from "@/components/shell/command-palette";
+import { Search } from "lucide-react";
 
 /**
  * App shell.
@@ -29,6 +31,20 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
       </main>
 
       <MobileTabBar />
+
+      {/* Desktop command palette trigger. Keyboard shortcut is Ctrl/Cmd+K. */}
+      <button
+        type="button"
+        onClick={() => openCommandPalette()}
+        aria-label="Search or quick add (Ctrl+K)"
+        className="pill-btn fixed bottom-4 left-4 z-20 hidden md:inline-flex"
+      >
+        <Search className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+        <span>Search</span>
+        <kbd className="ml-1 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-2xs text-muted-foreground">
+          Ctrl K
+        </kbd>
+      </button>
     </div>
   );
 }

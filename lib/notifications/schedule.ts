@@ -147,6 +147,27 @@ export function collectDueNotifications(input: ScheduleInput): NotificationDraft
       tag: dedupeKey,
       scheduledDate,
     });
+
+    // Repeat-until-done: once the item is strictly past its due date and its
+    // scheduled reminder day, nudge once per local day at the reminder hour.
+    // The per-day suffix keeps each day's nudge distinct from the original.
+    if (
+      prefs.overdue_nag &&
+      localDateISO > dueDate &&
+      localDateISO > scheduledDate &&
+      localHour >= prefs.remind_hour
+    ) {
+      const nagKey = `${type}:${entityId}:${dueDate}:overdue:${localDateISO}`;
+      drafts.push({
+        dedupeKey: nagKey,
+        type,
+        title: titleFor(type, "overdue"),
+        body,
+        url,
+        tag: nagKey,
+        scheduledDate: localDateISO,
+      });
+    }
   };
 
   for (const task of input.tasks) {

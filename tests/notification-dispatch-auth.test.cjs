@@ -62,3 +62,30 @@ test(".env.example documents the notification env vars", () => {
     assert.match(env, new RegExp(`^${key}=`, "m"));
   }
 });
+
+const snoozeSource = fs.readFileSync(
+  path.join(root, "app/api/notifications/snooze/route.ts"),
+  "utf8"
+);
+
+test("dispatch route excludes active snoozes and clears expired ones", () => {
+  assert.match(dispatchSource, /notification_snoozes/);
+  assert.match(dispatchSource, /snoozed_until/);
+  assert.match(dispatchSource, /gt\("snoozed_until"/);
+  assert.match(dispatchSource, /lte\("snoozed_until"/);
+});
+
+test("snooze route is same-origin, authenticated, validates presets and upserts", () => {
+  assert.match(snoozeSource, /sameOrigin\(request\)/);
+  assert.match(snoozeSource, /getVerifiedUser\(supabase\)/);
+  assert.match(snoozeSource, /status:\s*401/);
+  assert.match(snoozeSource, /status:\s*403/);
+  assert.match(snoozeSource, /status:\s*400/);
+  assert.match(snoozeSource, /"10m"/);
+  assert.match(snoozeSource, /"1h"/);
+  assert.match(snoozeSource, /"tomorrow"/);
+  assert.match(snoozeSource, /onConflict:\s*"user_id,dedupe_key"/);
+  assert.match(snoozeSource, /NO_STORE_HEADERS/);
+  assert.match(snoozeSource, /export async function POST/);
+  assert.match(snoozeSource, /export async function DELETE/);
+});

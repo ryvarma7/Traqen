@@ -348,6 +348,27 @@ export function NotificationSettings({
                   ))}
                 </Select>
               </label>
+              <div
+                className={cn(
+                  "flex min-h-[44px] items-center justify-between gap-4 px-5 py-2",
+                  !active && "opacity-50"
+                )}
+              >
+                <div className="min-w-0">
+                  <div className="text-sm text-foreground">Repeat overdue reminders daily</div>
+                  <p className="text-xs text-muted-foreground">
+                    Keep nudging at your reminder time while an item stays overdue.
+                  </p>
+                </div>
+                <Toggle
+                  checked={prefs.overdue_nag}
+                  disabled={!active}
+                  label="Repeat overdue reminders daily"
+                  onChange={(next) =>
+                    queueSave({ ...prefsRef.current, overdue_nag: next })
+                  }
+                />
+              </div>
               <div className="px-5 pb-3 pt-2">
                 <div className="pb-2 text-sm text-foreground">Remind before due</div>
                 <div

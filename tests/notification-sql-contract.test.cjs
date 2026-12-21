@@ -46,3 +46,12 @@ for (const [name, sql] of Object.entries(files)) {
     assert.doesNotMatch(sql, /(insert|update|delete)[^;]*on public\.notification_deliveries to authenticated/i);
   });
 }
+
+for (const [name, sql] of Object.entries(files)) {
+  test(`notification_snoozes exists with RLS and grants in ${name}`, () => {
+    assert.match(sql, /create table if not exists public\.notification_snoozes\b/);
+    assert.match(sql, /alter table public\.notification_snoozes enable row level security;/);
+    assert.match(sql, /grant select, insert, update, delete on public\.notification_snoozes to authenticated;/);
+    assert.match(sql, /grant select, insert, update, delete on public\.notification_snoozes to service_role;/);
+  });
+}

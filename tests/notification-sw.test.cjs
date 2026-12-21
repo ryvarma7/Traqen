@@ -277,3 +277,46 @@ test("notificationclick navigates an open client only when the full target URL d
   });
   assert.equal(navigated, ORIGIN + "/applications?tab=hackathons");
 });
+
+test("push registers snooze action buttons", async () => {
+  const sw = loadSw();
+  await sw.invoke("push", pushEvent({
+    title: "Task overdue",
+    body: "Submit report",
+    url: "/tasks",
+    tag: "task.due:t1:2026-12-17:overdue:2026-12-18",
+  }));
+  const actions = sw.shown[0].options.actions;
+  assert.ok(Array.isArray(actions));
+  assert.deepEqual(
+    Array.from(actions, (a) => a.action),
+    ["snooze-1h", "snooze-tomorrow"]
+  );
+  assert.equal(
+    sw.shown[0].options.data.dedupeKey,
+    "task.due:t1:2026-12-17:overdue:2026-12-18"
+  );
+});
+
+test("notificationclick snooze action posts to the snooze API without opening a window", async () => {
+  let closed = false;
+  const sw = loadSw({ clients: [] });
+  await sw.invoke("notificationclick", {
+    action: "snooze-1h",
+    notification: {
+      close: () => {
+        closed = true;
+      },
+      data: { url: "/tasks", dedupeKey: "task.due:t1:2026-12-17:overdue:2026-12-18" },
+    },
+  });
+  assert.equal(closed, true);
+  assert.equal(sw.opened.length, 0);
+  assert.equal(sw.fetched.length, 1);
+  assert.equal(sw.fetched[0].url, "/api/notifications/snooze");
+  assert.equal(sw.fetched[0].init.method, "POST");
+  assert.deepEqual(JSON.parse(sw.fetched[0].init.body), {
+    dedupeKey: "task.due:t1:2026-12-17:overdue:2026-12-18",
+    preset: "1h",
+  });
+});

@@ -8,6 +8,7 @@ import { CalendarTimeline } from "@/components/hub/calendar-timeline";
 import { HubHeader } from "@/components/hub/hub-header";
 import { NameEntryGate } from "@/components/hub/name-entry-gate";
 import { NotesCarousel, type NotePreview } from "@/components/hub/notes-carousel";
+import { MomentumCard } from "@/components/hub/momentum-card";
 import { TasksPanel, type HubTask } from "@/components/hub/tasks-panel";
 import { TracksHero, type HubTrackFocus } from "@/components/hub/tracks-hero";
 import { TracksPanel, type HubTrackRow } from "@/components/hub/tracks-panel";
@@ -15,6 +16,7 @@ import { PostLoginLoader } from "@/components/shell/post-login-loader";
 import { RouteView } from "@/components/shell/route-view";
 import { buildCalendarEvents, groupByDate } from "@/lib/calendar";
 import { daysUntil } from "@/lib/dates";
+import { collectActivityDates, SUBMITTED_HACKATHON_STATUSES, SUBMITTED_JOB_STATUSES } from "@/lib/momentum";
 import { priorityRank } from "@/lib/priority";
 import { createClient } from "@/lib/supabase/server";
 import { getVerifiedUser } from "@/lib/supabase/auth";
@@ -93,11 +95,11 @@ export default async function HubPage({
     readOwnProfile(supabase),
     supabase
       .from("job_applications")
-      .select("id, company, role_type, status, priority, deadline, follow_up_date"),
+      .select("id, company, role_type, status, priority, deadline, follow_up_date, applied_date, updated_at"),
     supabase
       .from("hackathons")
-      .select("id, hackathon_name, round_detail, status, priority, start_date, deadline, follow_up_date"),
-    supabase.from("tasks").select("id, title, status, priority, due_date"),
+      .select("id, hackathon_name, round_detail, status, priority, start_date, deadline, follow_up_date, applied_date, updated_at"),
+    supabase.from("tasks").select("id, title, status, priority, due_date, updated_at"),
     supabase
       .from("notes")
       .select("id, title, content, color, pinned, private, updated_at")
@@ -107,7 +109,7 @@ export default async function HubPage({
     supabase.from("track_phases").select("id, track_id, position, title"),
     supabase
       .from("track_items")
-      .select("id, track_id, phase_id, title, status, target_date, position"),
+      .select("id, track_id, phase_id, title, status, target_date, position, updated_at"),
   ]);
 
   const auth = requireAuthData(userRes, "hub auth");
@@ -469,6 +471,42 @@ export default async function HubPage({
     trackTitles,
   });
 
+  // ── Momentum ─────────────────────────────────────────────────────────────
+  // Completions and submitted applications, counted per local date. The
+  // weekly goal lives in profile preferences so it survives revalidation.
+  const weeklyGoalRaw = preferences.weekly_goal;
+  const weeklyGoal =
+    typeof weeklyGoalRaw === "number" && Number.isFinite(weeklyGoalRaw)
+      ? Math.min(50, Math.max(0, Math.floor(weeklyGoalRaw)))
+      : 0;
+  const activityByDate = collectActivityDates({
+    tasks: tasks.map((t) => ({ status: t.status, updated_at: t.updated_at })),
+    trackItems: trackItems.map((i) => ({
+      status: i.status,
+      updated_at: i.updated_at,
+    })),
+    jobs: jobs.map((j) => ({
+      status: j.status,
+      applied_date: j.applied_date,
+      updated_at: j.updated_at,
+    })),
+    hackathons: hackathons.map((h) => ({
+      status: h.status,
+      applied_date: h.applied_date,
+      updated_at: h.updated_at,
+    })),
+  });
+  const appliedDates: string[] = [
+    ...jobs
+      .filter((j) => SUBMITTED_JOB_STATUSES.has(j.status))
+      .map((j) => j.applied_date)
+      .filter((d): d is string => Boolean(d)),
+    ...hackathons
+      .filter((h) => SUBMITTED_HACKATHON_STATUSES.has(h.status))
+      .map((h) => h.applied_date)
+      .filter((d): d is string => Boolean(d)),
+  ];
+
   // ── Two-column row ───────────────────────────────────────────────────────
   const openTasks: HubTask[] = tasks
     .filter((t) => t.status !== "Done")
@@ -517,6 +555,12 @@ export default async function HubPage({
         </div>
 
         <TracksPanel tracks={hubTrackRows} />
+
+        <MomentumCard
+          activityByDate={activityByDate}
+          appliedDates={appliedDates}
+          weeklyGoal={weeklyGoal}
+        />
 
         <CalendarTimeline eventsByDate={Object.fromEntries(groupByDate(events))} />
 

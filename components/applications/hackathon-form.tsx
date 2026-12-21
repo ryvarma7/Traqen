@@ -20,6 +20,7 @@ import {
 } from "@/lib/actions/applications";
 import { haptics } from "@/lib/haptics";
 import { HACKATHON_STATUSES, PRIORITIES, type Hackathon } from "@/lib/types";
+import { HACKATHON_CHECKLIST } from "@/lib/submission-checklist";
 
 const url = z.union([z.literal(""), z.string().url("Enter a valid URL")]);
 const optionalNumber = z.union([
@@ -49,6 +50,7 @@ const schema = z.object({
   source: z.string().optional(),
   result_rank: z.string().optional(),
   project_link: url.optional(),
+  submission_checklist: z.record(z.string(), z.boolean()).default({}),
   notes: z.string().optional(),
 });
 
@@ -93,6 +95,12 @@ export function HackathonForm({
       source: item?.source ?? "",
       result_rank: item?.result_rank ?? "",
       project_link: item?.project_link ?? "",
+      submission_checklist: Object.fromEntries(
+        HACKATHON_CHECKLIST.map((entry) => [
+          entry.key,
+          item?.submission_checklist?.[entry.key] === true,
+        ])
+      ),
       notes: item?.notes ?? "",
     },
   });
@@ -271,6 +279,34 @@ export function HackathonForm({
           <Label htmlFor="project_link">Project link</Label>
           <Input id="project_link" placeholder="https://…" {...register("project_link")} />
           <FormError message={errors.project_link?.message ?? null} />
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <Label>Submission checklist</Label>
+        <div className="glass-section divide-y divide-border rounded-card">
+          {HACKATHON_CHECKLIST.map((entry) => (
+            <label
+              key={entry.key}
+              htmlFor={`submission_checklist.${entry.key}`}
+              className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2"
+            >
+              <input
+                id={`submission_checklist.${entry.key}`}
+                type="checkbox"
+                className="h-5 w-5 shrink-0 rounded accent-accent"
+                {...register(`submission_checklist.${entry.key}`)}
+              />
+              <span className="space-y-0.5">
+                <span className="block text-sm text-foreground">{entry.label}</span>
+                {entry.description ? (
+                  <span className="block text-xs text-muted-foreground">
+                    {entry.description}
+                  </span>
+                ) : null}
+              </span>
+            </label>
+          ))}
         </div>
       </div>
 

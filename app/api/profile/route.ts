@@ -3,9 +3,10 @@ import { createClient } from "@/lib/supabase/server";
 import { getVerifiedUser } from "@/lib/supabase/auth";
 import { readProfile } from "@/lib/supabase/profile";
 import { googleAvatarUrl } from "@/lib/profile-avatar";
+import { getSiteUrl } from "@/lib/site-url";
 
 /** Signed-in user's own display profile. RLS scopes the read to auth.uid(). */
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = await createClient();
 
   const {
@@ -33,10 +34,27 @@ export async function GET() {
     });
   }
 
+  const { data: tokenRow } = await supabase
+    .from("profiles")
+    .select("calendar_token")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const calendarToken = (tokenRow as { calendar_token?: string | null } | null)?.calendar_token;
+  let calendarUrl: string | null = null;
+  if (typeof calendarToken === "string" && calendarToken) {
+    try {
+      calendarUrl = `${getSiteUrl(new URL(request.url).origin)}/api/calendar/ics/${calendarToken}`;
+    } catch {
+      calendarUrl = null;
+    }
+  }
+
   return NextResponse.json({
     username: data.username,
     avatar: googleAvatarUrl((user.user_metadata as Record<string, unknown> | null) ?? null)
       ? "/api/profile/avatar"
       : null,
+    calendarUrl,
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

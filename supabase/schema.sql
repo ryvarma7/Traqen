@@ -13,6 +13,8 @@ create table if not exists public.profiles (
   auth_provider text not null default 'google',
   -- Per-user UI preferences.
   preferences jsonb not null default '{}'::jsonb,
+  -- Secret for the read-only .ics calendar feed (unauthenticated route).
+  calendar_token uuid not null default uuid_generate_v4(),
   created_at timestamptz default now()
 );
 
@@ -197,6 +199,9 @@ create table if not exists public.job_applications (
   contact_person text,
   salary_range text,
   next_action text,
+  resume_version text,
+  job_description text,
+  interviews jsonb not null default '[]'::jsonb,
   notes text,
   created_at timestamptz default now(),
   updated_at timestamptz default now()
@@ -237,6 +242,7 @@ create table if not exists public.hackathons (
   submission_link text,
   result_rank text,
   project_link text check (project_link is null or project_link ~* '^https?://[^[:space:]]+$'),
+  submission_checklist jsonb not null default '{}'::jsonb,
   notes text,
   created_at timestamptz default now(),
   updated_at timestamptz default now()
@@ -975,7 +981,7 @@ create index if not exists idx_learning_plan_usage_user_id
 -- email lookup RPC.
 -- ---------------------------------------------------------------------------
 revoke all on public.profiles from anon, authenticated;
-grant select (id, username, preferences) on public.profiles to authenticated;
+grant select (id, username, preferences, calendar_token) on public.profiles to authenticated;
 grant update (username, preferences) on public.profiles to authenticated;
 revoke all on public.dropdown_options, public.job_applications, public.hackathons,
   public.tasks, public.notes, public.learning_tracks, public.track_phases,
@@ -1023,6 +1029,7 @@ create table if not exists public.notification_preferences (
   hackathons boolean not null default true,
   track_steps boolean not null default true,
   daily_summary boolean not null default true,
+  overdue_nag boolean not null default true,
   lead_days int not null default 0 check (lead_days in (0,1)),
   reminder_offsets int[] not null default '{0}',
   remind_hour int not null default 9 check (remind_hour between 0 and 23),
@@ -1056,14 +1063,31 @@ create policy "Users view own notification deliveries"
 create index if not exists idx_push_subscriptions_user_id on public.push_subscriptions(user_id);
 create index if not exists idx_notification_deliveries_user_id on public.notification_deliveries(user_id, sent_at desc);
 
+-- A snoozed reminder keeps its dedupe key out of dispatch until snoozed_until.
+create table if not exists public.notification_snoozes (
+  user_id uuid references auth.users(id) on delete cascade not null,
+  dedupe_key text not null,
+  snoozed_until timestamptz not null,
+  primary key (user_id, dedupe_key)
+);
+alter table public.notification_snoozes enable row level security;
+drop policy if exists "Users manage own notification snoozes" on public.notification_snoozes;
+create policy "Users manage own notification snoozes"
+  on public.notification_snoozes for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
 revoke all on public.push_subscriptions, public.notification_preferences,
-  public.notification_deliveries from anon;
+  public.notification_deliveries, public.notification_snoozes from anon;
 grant select, insert, update, delete on public.push_subscriptions to authenticated;
 grant select, insert, update on public.notification_preferences to authenticated;
 grant select on public.notification_deliveries to authenticated;
+grant select, insert, update, delete on public.notification_snoozes to authenticated;
 grant select, insert, update, delete on public.push_subscriptions to service_role;
 grant select on public.notification_preferences to service_role;
 grant select, insert, update, delete on public.notification_deliveries to service_role;
+grant select, insert, update, delete on public.notification_snoozes to service_role;
+grant select on public.profiles to service_role;
 grant select on public.tasks to service_role;
 grant select on public.job_applications to service_role;
 grant select on public.hackathons to service_role;

@@ -104,14 +104,31 @@ async function runDispatch() {
     if (drafts.length === 0) continue;
 
     const keys = drafts.map((draft) => draft.dedupeKey);
-    const { data: deliveredRows } = await admin
-      .from("notification_deliveries")
-      .select("dedupe_key")
-      .eq("user_id", userId)
-      .in("dedupe_key", keys);
+    const nowIso = now.toISOString();
+    const [{ data: deliveredRows }, { data: snoozeRows }] = await Promise.all([
+      admin
+        .from("notification_deliveries")
+        .select("dedupe_key")
+        .eq("user_id", userId)
+        .in("dedupe_key", keys),
+      admin
+        .from("notification_snoozes")
+        .select("dedupe_key")
+        .eq("user_id", userId)
+        .gt("snoozed_until", nowIso),
+    ]);
     const deliveredKeys = new Set(
       (deliveredRows ?? []).map((row) => row.dedupe_key as string)
     );
+    for (const row of snoozeRows ?? []) {
+      deliveredKeys.add(row.dedupe_key as string);
+    }
+    // Expired snoozes no longer suppress anything; clear them opportunistically.
+    await admin
+      .from("notification_snoozes")
+      .delete()
+      .eq("user_id", userId)
+      .lte("snoozed_until", nowIso);
 
     const pending = pickPending(drafts, deliveredKeys).slice(0, MAX_SENDS_PER_USER);
 

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
-import { Bell, ChevronUp, LogOut, PenLine } from "lucide-react";
+import { Bell, ChevronUp, Database, LogOut, PenLine } from "lucide-react";
 import { logOut } from "@/lib/actions/auth";
 import { haptics } from "@/lib/haptics";
 import { useIsMobile } from "@/lib/hooks";
@@ -17,6 +17,12 @@ const NotificationSettings = dynamic(
     import("@/components/notifications/notification-settings").then(
       (mod) => mod.NotificationSettings
     ),
+  { ssr: false }
+);
+
+const DataSettings = dynamic(
+  () =>
+    import("@/components/settings/data-settings").then((mod) => mod.DataSettings),
   { ssr: false }
 );
 import { cn } from "@/lib/utils";
@@ -48,6 +54,8 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
   const [open, setOpen] = React.useState(false);
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
   const notificationsMounted = useEverOpened(notificationsOpen);
+  const [dataOpen, setDataOpen] = React.useState(false);
+  const dataMounted = useEverOpened(dataOpen);
   const rootRef = React.useRef<HTMLDivElement>(null);
   const isRail = variant === "rail";
 
@@ -78,6 +86,10 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
   const openNotifications = React.useCallback(() => {
     setOpen(false);
     setNotificationsOpen(true);
+  }, []);
+  const openData = React.useCallback(() => {
+    setOpen(false);
+    setDataOpen(true);
   }, []);
 
   return (
@@ -156,6 +168,7 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
                 onClose={close}
                 onRename={openRename}
                 onNotifications={openNotifications}
+                onData={openData}
               />
             </motion.div>
           )}
@@ -170,6 +183,7 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
               onClose={close}
               onRename={openRename}
               onNotifications={openNotifications}
+              onData={openData}
             />
           </div>
         </ModalShell>
@@ -181,6 +195,10 @@ export function ProfileMenu({ variant = "icon" }: { variant?: "icon" | "rail" })
           onClose={() => setNotificationsOpen(false)}
         />
       )}
+
+      {dataMounted && (
+        <DataSettings open={dataOpen} onClose={() => setDataOpen(false)} />
+      )}
     </div>
   );
 }
@@ -190,11 +208,13 @@ function MenuItems({
   onClose,
   onRename,
   onNotifications,
+  onData,
 }: {
   username: string | null;
   onClose: () => void;
   onRename: () => void;
   onNotifications: () => void;
+  onData: () => void;
 }) {
   const [loggingOut, setLoggingOut] = React.useState(false);
 
@@ -240,6 +260,14 @@ function MenuItems({
         onClick={() => {
           haptics.tap();
           onNotifications();
+        }}
+      />
+      <MenuItem
+        icon={<Database className="h-4 w-4" />}
+        label="Data & calendar"
+        onClick={() => {
+          haptics.tap();
+          onData();
         }}
       />
       <MenuItem

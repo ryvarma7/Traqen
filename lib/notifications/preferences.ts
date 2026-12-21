@@ -11,6 +11,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   hackathons: true,
   track_steps: true,
   daily_summary: true,
+  overdue_nag: true,
   reminder_offsets: [0],
   remind_hour: 9,
   timezone: "UTC",
@@ -40,6 +41,7 @@ export const notificationPreferencesSchema = z.object({
   hackathons: z.boolean(),
   track_steps: z.boolean(),
   daily_summary: z.boolean(),
+  overdue_nag: z.boolean(),
   reminder_offsets: z
     .array(reminderOffsetSchema)
     .min(1)
@@ -66,6 +68,7 @@ export function normalizePreferences(
     "hackathons",
     "track_steps",
     "daily_summary",
+    "overdue_nag",
   ] as const) {
     const value = row[key];
     if (typeof value === "boolean") result[key] = value;

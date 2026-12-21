@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 import { MotionProvider } from "@/components/shared/motion-provider";
 import { ProfileProvider, useProfile, type InitialProfile } from "@/lib/profile-store";
 import { LearningPlanBackgroundProvider } from "@/components/tracks/learning-plan-background";
+import { CommandPalette } from "@/components/shell/command-palette";
 
 const ProfileRenameModal = dynamic(
   () =>
@@ -42,6 +43,7 @@ export function AppProviders({
       <ProfileProvider initialProfile={initialProfile}>
         <LearningPlanBackgroundProvider>{children}</LearningPlanBackgroundProvider>
         <LazyRenameModal />
+        <CommandPalette />
       </ProfileProvider>
       <Toaster
         position="top-right"

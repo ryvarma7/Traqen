@@ -124,22 +124,49 @@ self.addEventListener("push", (event) => {
       ? data.body
       : "You have a new notification.";
   const url = safePath(data.url);
+  const dedupeKey = typeof data.tag === "string" && data.tag ? data.tag : "";
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
       icon: typeof data.icon === "string" && data.icon ? data.icon : "/icon-192.png",
       badge: typeof data.badge === "string" && data.badge ? data.badge : "/icon-96.png",
       tag: data.tag,
-      data: { url },
+      data: { url, dedupeKey },
       renotify: false,
+      actions: [
+        { action: "snooze-1h", title: "Snooze 1h" },
+        { action: "snooze-tomorrow", title: "Tomorrow" },
+      ],
     })
   );
 });
 
+const SNOOZE_PRESETS = {
+  "snooze-10m": "10m",
+  "snooze-1h": "1h",
+  "snooze-tomorrow": "tomorrow",
+};
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const data = event.notification.data || {};
+  const preset = typeof event.action === "string" ? SNOOZE_PRESETS[event.action] : undefined;
+  if (preset) {
+    const dedupeKey = typeof data.dedupeKey === "string" ? data.dedupeKey : "";
+    if (dedupeKey) {
+      event.waitUntil(
+        fetch("/api/notifications/snooze", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ dedupeKey, preset }),
+        }).catch(() => {})
+      );
+    }
+    return;
+  }
   const origin = self.location.origin;
-  const path = safePath(event.notification.data && event.notification.data.url);
+  const path = safePath(data.url);
   const target = new URL(path, origin);
   if (target.origin !== origin) return;
 

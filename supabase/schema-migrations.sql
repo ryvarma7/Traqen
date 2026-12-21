@@ -16,6 +16,8 @@ alter table public.profiles
   add column if not exists auth_provider text not null default 'google';
 alter table public.profiles
   add column if not exists preferences jsonb not null default '{}'::jsonb;
+alter table public.profiles
+  add column if not exists calendar_token uuid not null default uuid_generate_v4();
 alter table public.profiles drop constraint if exists profiles_username_key;
 
 -- Fields already present in the canonical schema but missing from older tables.
@@ -23,8 +25,12 @@ alter table public.tasks add column if not exists notes text;
 alter table public.notes add column if not exists private boolean default false;
 alter table public.job_applications add column if not exists salary_range text;
 alter table public.job_applications add column if not exists next_action text;
+alter table public.job_applications add column if not exists resume_version text;
+alter table public.job_applications add column if not exists job_description text;
+alter table public.job_applications add column if not exists interviews jsonb not null default '[]'::jsonb;
 alter table public.hackathons add column if not exists team_status text;
 alter table public.hackathons add column if not exists submission_link text;
+alter table public.hackathons add column if not exists submission_checklist jsonb not null default '{}'::jsonb;
 alter table public.learning_tracks add column if not exists end_date date;
 alter table public.job_applications add column if not exists application_link text;
 alter table public.hackathons add column if not exists application_link text;
@@ -880,7 +886,7 @@ create policy "Users can view own learning plan usage"
 -- authenticated Data API. The SECURITY DEFINER provisioning function retains
 -- the ability to write them, while application reads can only see display data.
 revoke all on public.profiles from anon, authenticated;
-grant select (id, username, preferences) on public.profiles to authenticated;
+grant select (id, username, preferences, calendar_token) on public.profiles to authenticated;
 grant update (username, preferences) on public.profiles to authenticated;
 
 revoke all on public.dropdown_options, public.job_applications, public.hackathons,
@@ -954,6 +960,8 @@ alter table public.notification_preferences
   add column if not exists daily_summary boolean not null default true;
 alter table public.notification_preferences
   add column if not exists reminder_offsets int[] not null default '{0}';
+alter table public.notification_preferences
+  add column if not exists overdue_nag boolean not null default true;
 update public.notification_preferences
   set reminder_offsets = '{0,1}'::int[]
   where lead_days = 1 and reminder_offsets = '{0}'::int[];
@@ -980,14 +988,31 @@ create policy "Users view own notification deliveries"
 create index if not exists idx_push_subscriptions_user_id on public.push_subscriptions(user_id);
 create index if not exists idx_notification_deliveries_user_id on public.notification_deliveries(user_id, sent_at desc);
 
+-- A snoozed reminder keeps its dedupe key out of dispatch until snoozed_until.
+create table if not exists public.notification_snoozes (
+  user_id uuid references auth.users(id) on delete cascade not null,
+  dedupe_key text not null,
+  snoozed_until timestamptz not null,
+  primary key (user_id, dedupe_key)
+);
+alter table public.notification_snoozes enable row level security;
+drop policy if exists "Users manage own notification snoozes" on public.notification_snoozes;
+create policy "Users manage own notification snoozes"
+  on public.notification_snoozes for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
 revoke all on public.push_subscriptions, public.notification_preferences,
-  public.notification_deliveries from anon;
+  public.notification_deliveries, public.notification_snoozes from anon;
 grant select, insert, update, delete on public.push_subscriptions to authenticated;
 grant select, insert, update on public.notification_preferences to authenticated;
 grant select on public.notification_deliveries to authenticated;
+grant select, insert, update, delete on public.notification_snoozes to authenticated;
 grant select, insert, update, delete on public.push_subscriptions to service_role;
 grant select on public.notification_preferences to service_role;
 grant select, insert, update, delete on public.notification_deliveries to service_role;
+grant select, insert, update, delete on public.notification_snoozes to service_role;
+grant select on public.profiles to service_role;
 grant select on public.tasks to service_role;
 grant select on public.job_applications to service_role;
 grant select on public.hackathons to service_role;

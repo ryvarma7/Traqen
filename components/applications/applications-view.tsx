@@ -6,14 +6,20 @@ import { Skeleton } from "@/components/shared/skeleton";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpDown,
+  BellRing,
   Briefcase,
+  Check,
   ChevronDown,
+  Copy,
   ExternalLink,
+  ListChecks,
   Pencil,
   Plus,
   StickyNote,
   Trophy,
 } from "lucide-react";
+import { toast } from "sonner";
+import { GhostBadge } from "@/components/applications/ghost-badge";
 import { CountdownPill } from "@/components/shared/countdown-pill";
 import { FormSheet } from "@/components/shared/form-sheet";
 import { FabPlus } from "@/components/shared/fab-plus";
@@ -23,11 +29,20 @@ import { PriorityPill } from "@/components/shared/priority-pill";
 import { StatusPill } from "@/components/shared/status-pill";
 import { Select } from "@/components/ui/select";
 import {
+  saveHackathonChecklist,
   saveHackathonNotes,
   saveJobApplicationNotes,
 } from "@/lib/actions/applications";
+import {
+  buildFollowUpSuggestion,
+  daysSinceApplied,
+  interviewSummary,
+  isStaleApplication,
+  isStaleHackathon,
+} from "@/lib/application-health";
 import { useCreateShortcut, usePendingCreate } from "@/lib/create-bus";
-import { daysUntil } from "@/lib/dates";
+import { daysUntil, todayISO } from "@/lib/dates";
+import { HACKATHON_CHECKLIST, checklistProgress } from "@/lib/submission-checklist";
 import { DEFAULT_OPTIONS, optionsForField } from "@/lib/defaults";
 import { haptics } from "@/lib/haptics";
 import { useIsMobile } from "@/lib/hooks";
@@ -99,6 +114,7 @@ export function ApplicationsView({
   const detailsId = React.useId();
   const [tab, setTab] = React.useState<Tab>("jobs");
   const [statusFilter, setStatusFilter] = React.useState("All");
+  const [followUpOnly, setFollowUpOnly] = React.useState(false);
   const [sortKey, setSortKey] = React.useState<SortKey>("deadline");
   const [sortAsc, setSortAsc] = React.useState(true);
   const [sheet, setSheet] = React.useState<{ open: boolean; editing: string | null }>({
@@ -106,6 +122,11 @@ export function ApplicationsView({
     editing: null,
   });
   const [expandedId, setExpandedId] = React.useState<string | null>(null);
+  // One "today" per mount so stale flags do not flip mid-render.
+  const [today] = React.useState(() => todayISO());
+  const [checklistDraft, setChecklistDraft] = React.useState<
+    Record<string, Record<string, boolean>>
+  >({});
 
   const section = tab === "jobs" ? "jobs" : "hackathons";
   const customOptions = React.useMemo(() => {
@@ -136,6 +157,22 @@ export function ApplicationsView({
     [tab, jobs, hackathons]
   );
 
+  const isRowStale = React.useCallback(
+    (row: JobApplication | Hackathon) =>
+      "company" in row
+        ? isStaleApplication(row, today)
+        : isStaleHackathon(row, today),
+    [today]
+  );
+
+  const staleCount = React.useMemo(
+    () =>
+      (tab === "jobs" ? jobs : hackathons).filter((r) =>
+        isRowStale(r as JobApplication | Hackathon)
+      ).length,
+    [tab, jobs, hackathons, isRowStale]
+  );
+
   const rows = React.useMemo(() => {
     const name = (r: JobApplication | Hackathon) =>
       "company" in r ? r.company : r.hackathon_name;
@@ -143,6 +180,7 @@ export function ApplicationsView({
     let list: (JobApplication | Hackathon)[] =
       tab === "jobs" ? [...jobs] : [...hackathons];
     if (statusFilter !== "All") list = list.filter((r) => r.status === statusFilter);
+    if (followUpOnly) list = list.filter((r) => isRowStale(r));
 
     list.sort((a, b) => {
       let cmp = 0;
@@ -158,7 +196,7 @@ export function ApplicationsView({
       return sortAsc ? cmp : -cmp;
     });
     return list;
-  }, [tab, jobs, hackathons, statusFilter, sortKey, sortAsc]);
+  }, [tab, jobs, hackathons, statusFilter, followUpOnly, sortKey, sortAsc, isRowStale]);
 
   const editingJob = jobs.find((j) => j.id === sheet.editing) ?? null;
   const editingHackathon = hackathons.find((h) => h.id === sheet.editing) ?? null;
@@ -188,6 +226,34 @@ export function ApplicationsView({
       "company" in row
         ? saveJobApplicationNotes(row.id, notes)
         : saveHackathonNotes(row.id, notes);
+
+  /** Toggle one checklist item for a hackathon, optimistically and persisted. */
+  const toggleChecklistItem = (row: Hackathon, key: string) => {
+    haptics.selection();
+    const current = checklistDraft[row.id] ?? row.submission_checklist ?? {};
+    const next = { ...current, [key]: !current[key] };
+    setChecklistDraft((prev) => ({ ...prev, [row.id]: next }));
+    void saveHackathonChecklist(row.id, next).then((result) => {
+      if (result?.error) {
+        toast.error(result.error);
+        setChecklistDraft((prev) => ({ ...prev, [row.id]: current }));
+      }
+    });
+  };
+
+  const copyFollowUp = async (row: JobApplication | Hackathon) => {
+    haptics.tap();
+    const message =
+      "company" in row
+        ? buildFollowUpSuggestion("job", row.company, row.role_type)
+        : buildFollowUpSuggestion("hackathon", row.hackathon_name);
+    try {
+      await navigator.clipboard.writeText(message);
+      toast.success("Follow-up message copied");
+    } catch {
+      toast.error("Couldn't copy the message. Please copy it manually.");
+    }
+  };
 
   const EmptyIcon = tab === "jobs" ? Briefcase : Trophy;
   const noun = tab === "jobs" ? "job application" : "hackathon";
@@ -229,22 +295,53 @@ export function ApplicationsView({
           })}
         </div>
 
-        <div className="w-full md:w-44">
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center md:w-auto">
+          <button
+            type="button"
+            aria-pressed={followUpOnly}
+            onClick={() => {
               haptics.selection();
-              setStatusFilter(e.target.value);
+              setFollowUpOnly((v) => !v);
             }}
-            aria-label="Filter by status"
+            className={cn(
+              "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-field border px-3 text-sm font-medium transition-colors md:min-h-0 md:py-2",
+              followUpOnly
+                ? "border-warning-border/70 bg-warning-soft/80 text-warning"
+                : "border-border bg-muted/60 text-muted-foreground hover:text-foreground"
+            )}
           >
-            <option value="All">All statuses</option>
-            {statuses.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
+            <BellRing className="h-3.5 w-3.5" />
+            Needs follow-up
+            {staleCount > 0 && (
+              <span
+                className={cn(
+                  "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-2xs tabular-nums",
+                  followUpOnly
+                    ? "bg-warning/20 text-warning"
+                    : "bg-white/[0.06] text-muted-foreground"
+                )}
+              >
+                {staleCount}
+              </span>
+            )}
+          </button>
+          <div className="w-full sm:w-44">
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                haptics.selection();
+                setStatusFilter(e.target.value);
+              }}
+              aria-label="Filter by status"
+            >
+              <option value="All">All statuses</option>
+              {statuses.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -252,9 +349,13 @@ export function ApplicationsView({
         <EmptyState
           Icon={EmptyIcon}
           message={
-            statusFilter === "All"
-              ? `No ${noun}s yet. Add your first one.`
-              : `Nothing with status "${statusFilter}".`
+            followUpOnly && staleCount === 0
+              ? `Nothing needs a follow-up right now.`
+              : followUpOnly
+                ? `No stale ${noun}s with the current filter.`
+                : statusFilter === "All"
+                  ? `No ${noun}s yet. Add your first one.`
+                  : `Nothing with status "${statusFilter}".`
           }
           onAdd={() => setSheet({ open: true, editing: null })}
         />
@@ -281,6 +382,8 @@ export function ApplicationsView({
                   const isJob = "company" in row;
                   const expanded = expandedId === row.id;
                   const name = isJob ? row.company : row.hackathon_name;
+                  const stale = isRowStale(row);
+                  const staleDays = stale ? daysSinceApplied(row, today) : null;
                   const subtitleBits = isJob
                     ? [row.role_type, row.location_mode, row.source]
                     : [row.organizing_company, row.mode, row.type];
@@ -297,7 +400,10 @@ export function ApplicationsView({
                         }}
                       >
                         <td className="border-b border-border px-3.5 py-3 text-sm font-medium text-foreground group-hover:bg-muted/50">
-                          {name}
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span>{name}</span>
+                            {stale && <GhostBadge days={staleDays} />}
+                          </span>
                           {subtitle && (
                             <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
                               {subtitle}
@@ -357,18 +463,41 @@ export function ApplicationsView({
                               className="grid gap-6 md:grid-cols-2"
                             >
                               <div>
-                                <DetailGrid row={row} />
-                                <motion.button
-                                  whileTap={{ scale: 0.97 }}
-                                  type="button"
-                                  className="glass-btn-base glass-btn-outline mt-4 h-11 gap-2 rounded-field px-3.5 text-sm font-medium text-foreground lg:h-9"
-                                  onClick={() => {
-                                    haptics.tap();
-                                    setSheet({ open: true, editing: row.id });
-                                  }}
-                                >
-                                  <Pencil className="h-3.5 w-3.5" /> Edit full details
-                                </motion.button>
+                                <DetailGrid
+                                  row={row}
+                                  checklist={isJob ? undefined : checklistDraft[row.id] ?? row.submission_checklist ?? {}}
+                                  onToggleChecklist={
+                                    isJob
+                                      ? undefined
+                                      : (key) => toggleChecklistItem(row, key)
+                                  }
+                                />
+                                <div className="mt-4 flex flex-wrap items-center gap-2">
+                                  <motion.button
+                                    whileTap={{ scale: 0.97 }}
+                                    type="button"
+                                    className="glass-btn-base glass-btn-outline h-11 gap-2 rounded-field px-3.5 text-sm font-medium text-foreground lg:h-9"
+                                    onClick={() => {
+                                      haptics.tap();
+                                      setSheet({ open: true, editing: row.id });
+                                    }}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" /> Edit full details
+                                  </motion.button>
+                                  {stale && (
+                                    <motion.button
+                                      whileTap={{ scale: 0.97 }}
+                                      type="button"
+                                      className="glass-btn-base glass-btn-outline h-11 gap-2 rounded-field px-3.5 text-sm font-medium text-foreground lg:h-9"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void copyFollowUp(row);
+                                      }}
+                                    >
+                                      <Copy className="h-3.5 w-3.5" /> Copy follow-up message
+                                    </motion.button>
+                                  )}
+                                </div>
                               </div>
                               <NotesSection notes={row.notes} onSave={saveNotesFor(row)} />
                             </motion.div>
@@ -392,6 +521,8 @@ export function ApplicationsView({
             const isJob = "company" in row;
             const expanded = expandedId === row.id;
             const name = isJob ? row.company : row.hackathon_name;
+            const stale = isRowStale(row);
+            const staleDays = stale ? daysSinceApplied(row, today) : null;
             const panelId = `${detailsId}-${tab}-${row.id}`;
             return (
               <motion.div
@@ -416,6 +547,7 @@ export function ApplicationsView({
                       <StatusPill status={row.status} />
                       <PriorityPill priority={row.priority} />
                       {row.deadline && <CountdownPill date={row.deadline} />}
+                      {stale && <GhostBadge days={staleDays} />}
                     </div>
                   </div>
                   <ChevronDown
@@ -437,8 +569,29 @@ export function ApplicationsView({
                         className="overflow-hidden"
                       >
                         <div className="border-t border-border bg-muted/40 px-4 py-4 space-y-4">
-                          <DetailGrid row={row} />
+                          <DetailGrid
+                            row={row}
+                            checklist={isJob ? undefined : checklistDraft[row.id] ?? row.submission_checklist ?? {}}
+                            onToggleChecklist={
+                              isJob
+                                ? undefined
+                                : (key) => toggleChecklistItem(row, key)
+                            }
+                          />
                           <NotesSection notes={row.notes} onSave={saveNotesFor(row)} />
+                          {stale && (
+                            <motion.button
+                              whileTap={{ scale: 0.97 }}
+                              type="button"
+                              className="glass-btn-base glass-btn-outline flex min-h-11 w-full items-center justify-center gap-2 rounded-field text-sm font-medium text-foreground"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void copyFollowUp(row);
+                              }}
+                            >
+                              <Copy className="h-4 w-4" /> Copy follow-up message
+                            </motion.button>
+                          )}
                           <motion.button
                             whileTap={{ scale: 0.97 }}
                             type="button"
@@ -546,7 +699,15 @@ function NotesSection({
 }
 
 /** Shared detail fields for the mobile cards and the desktop expanded row. */
-function DetailGrid({ row }: { row: JobApplication | Hackathon }) {
+function DetailGrid({
+  row,
+  checklist,
+  onToggleChecklist,
+}: {
+  row: JobApplication | Hackathon;
+  checklist?: Record<string, boolean>;
+  onToggleChecklist?: (key: string) => void;
+}) {
   const entries: [string, string][] = [];
   const push = (label: string, value: string | null | undefined) => {
     if (value) entries.push([label, value]);
@@ -563,6 +724,7 @@ function DetailGrid({ row }: { row: JobApplication | Hackathon }) {
     push("Follow-up",  row.follow_up_date);
     push("Start",      row.start_date);
     push("End",        row.end_date);
+    push("Resume ver.", row.resume_version);
   } else {
     // Hackathon fields — comprehensive
     push("Organizer",    row.organizing_company);
@@ -588,52 +750,197 @@ function DetailGrid({ row }: { row: JobApplication | Hackathon }) {
   const link = safeHttpUrl(row.application_link);
   const projectLink = !("company" in row) ? safeHttpUrl(row.project_link) : null;
 
-  if (entries.length === 0 && !link && !projectLink)
+  const job = "company" in row ? row : null;
+  const hackathon = !("company" in row) ? row : null;
+  const interviews = job?.interviews ?? [];
+  const description = job?.job_description?.trim() ?? "";
+  const interviewStats = job ? interviewSummary(job) : null;
+  const progress = hackathon ? checklistProgress(checklist ?? hackathon.submission_checklist) : null;
+  const activeChecklist = checklist ?? hackathon?.submission_checklist ?? {};
+
+  const hasAnything =
+    entries.length > 0 ||
+    Boolean(link) ||
+    Boolean(projectLink) ||
+    Boolean(description) ||
+    interviews.length > 0 ||
+    Boolean(hackathon);
+
+  if (!hasAnything)
     return <p className="text-xs text-muted-foreground">No extra details.</p>;
 
   return (
-    <dl className="grid gap-x-8 gap-y-1.5 sm:grid-cols-2">
-      {entries.map(([label, value]) => (
-        <div key={label} className="flex gap-2 text-xs">
-          <dt className="w-24 shrink-0 text-muted-foreground">{label}</dt>
-          <dd className="min-w-0 flex-1 break-words font-medium text-foreground">{value}</dd>
-        </div>
-      ))}
-      {link && (
-        <div className="flex gap-2 text-xs">
-          <dt className="w-24 shrink-0 text-muted-foreground">App link</dt>
-          <dd className="min-w-0 flex-1">
-            <a
-              href={link}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex max-w-full items-center gap-1 text-accent underline-offset-2 hover:underline"
-            >
-              <ExternalLink className="h-3 w-3 shrink-0" />
-              <span className="truncate">{link.replace(/^https?:\/\//, "")}</span>
-            </a>
-          </dd>
+    <div className="space-y-4">
+      {(entries.length > 0 || link || projectLink) && (
+        <dl className="grid gap-x-8 gap-y-1.5 sm:grid-cols-2">
+          {entries.map(([label, value]) => (
+            <div key={label} className="flex gap-2 text-xs">
+              <dt className="w-24 shrink-0 text-muted-foreground">{label}</dt>
+              <dd className="min-w-0 flex-1 break-words font-medium text-foreground">{value}</dd>
+            </div>
+          ))}
+          {link && (
+            <div className="flex gap-2 text-xs">
+              <dt className="w-24 shrink-0 text-muted-foreground">App link</dt>
+              <dd className="min-w-0 flex-1">
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex max-w-full items-center gap-1 text-accent underline-offset-2 hover:underline"
+                >
+                  <ExternalLink className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{link.replace(/^https?:\/\//, "")}</span>
+                </a>
+              </dd>
+            </div>
+          )}
+          {projectLink && (
+            <div className="flex gap-2 text-xs">
+              <dt className="w-24 shrink-0 text-muted-foreground">Project</dt>
+              <dd className="min-w-0 flex-1">
+                <a
+                  href={projectLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex max-w-full items-center gap-1 text-accent underline-offset-2 hover:underline"
+                >
+                  <ExternalLink className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{projectLink.replace(/^https?:\/\//, "")}</span>
+                </a>
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+
+      {description && (
+        <div>
+          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Job description
+          </h3>
+          <p className="whitespace-pre-line break-words text-xs leading-relaxed text-foreground line-clamp-6">
+            {description}
+          </p>
         </div>
       )}
-      {projectLink && (
-        <div className="flex gap-2 text-xs">
-          <dt className="w-24 shrink-0 text-muted-foreground">Project</dt>
-          <dd className="min-w-0 flex-1">
-            <a
-              href={projectLink}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex max-w-full items-center gap-1 text-accent underline-offset-2 hover:underline"
-            >
-              <ExternalLink className="h-3 w-3 shrink-0" />
-              <span className="truncate">{projectLink.replace(/^https?:\/\//, "")}</span>
-            </a>
-          </dd>
+
+      {interviews.length > 0 && (
+        <div>
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Interview rounds
+            </h3>
+            {interviewStats && (
+              <span className="font-mono text-2xs tabular-nums text-muted-foreground">
+                {interviewStats.count} logged
+                {interviewStats.lastOutcome ? ` · last: ${interviewStats.lastOutcome}` : ""}
+              </span>
+            )}
+          </div>
+          <ul className="space-y-2">
+            {interviews.map((round) => (
+              <li
+                key={round.id}
+                className="rounded-field border border-border bg-surface px-3 py-2 text-xs"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-foreground">{round.round || "Round"}</span>
+                  {round.date && (
+                    <span className="font-mono text-2xs tabular-nums text-muted-foreground">
+                      {round.date}
+                    </span>
+                  )}
+                  {round.outcome && (
+                    <span className="ml-auto rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-2xs text-muted-foreground">
+                      {round.outcome}
+                    </span>
+                  )}
+                </div>
+                {round.questions && (
+                  <p className="mt-1 break-words text-muted-foreground">
+                    <span className="text-foreground">Questions:</span> {round.questions}
+                  </p>
+                )}
+                {round.notes && (
+                  <p className="mt-1 break-words text-muted-foreground">
+                    <span className="text-foreground">Notes:</span> {round.notes}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
-    </dl>
+
+      {hackathon && progress && (
+        <div>
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <ListChecks className="h-3.5 w-3.5 text-accent" />
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Submission checklist
+            </h3>
+            <span className="font-mono text-2xs tabular-nums text-muted-foreground">
+              {progress.done}/{progress.total} · {progress.percent}%
+            </span>
+          </div>
+          <div className="mb-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+            <div
+              className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
+              style={{ width: `${progress.percent}%` }}
+            />
+          </div>
+          <ul className="space-y-1">
+            {HACKATHON_CHECKLIST.map((item) => {
+              const checked = activeChecklist[item.key] === true;
+              return (
+                <li key={item.key}>
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={checked}
+                    aria-label={item.label}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleChecklist?.(item.key);
+                    }}
+                    className="flex min-h-11 w-full items-start gap-2 rounded-field px-1 py-1.5 text-left text-xs transition-colors hover:bg-white/[0.04] md:min-h-0"
+                  >
+                    <span
+                      className={cn(
+                        "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border",
+                        checked
+                          ? "border-accent bg-accent text-accent-foreground"
+                          : "border-white/20 bg-white/[0.03]"
+                      )}
+                    >
+                      {checked && <Check className="h-3 w-3" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={cn(
+                          "block font-medium",
+                          checked ? "text-muted-foreground line-through" : "text-foreground"
+                        )}
+                      >
+                        {item.label}
+                      </span>
+                      {item.description && (
+                        <span className="mt-0.5 block text-2xs text-muted-foreground">
+                          {item.description}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 

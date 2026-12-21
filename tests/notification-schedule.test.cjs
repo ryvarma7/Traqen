@@ -329,6 +329,7 @@ test("output is sorted by scheduledDate then dedupeKey", () => {
     [
       ["2026-12-17", "task.due:t2:2026-12-17"],
       ["2026-12-18", "task.due:t1:2026-12-18"],
+      ["2026-12-18", "task.due:t2:2026-12-17:overdue:2026-12-18"],
     ]
   );
 });
@@ -434,4 +435,165 @@ test("daily summary does not fire before remind_hour", () => {
     })
   );
   assert.equal(drafts.filter((d) => d.type === "daily.summary").length, 0);
+});
+
+test("overdue nag fires daily at remind_hour after the due date", () => {
+  const drafts = collectDueNotifications(
+    baseInput({
+      tasks: [dueTask({ due_date: "2026-12-17" })],
+      now: new Date("2026-12-18T03:30:00Z"), // 2026-12-18 09:00 IST
+    })
+  );
+  const nag = drafts.find((d) => d.dedupeKey === "task.due:t1:2026-12-17:overdue:2026-12-18");
+  assert.ok(nag);
+  assert.equal(nag.title, "Task overdue");
+  assert.equal(nag.body, "Submit report");
+  assert.equal(nag.scheduledDate, "2026-12-18");
+  assert.equal(nag.tag, nag.dedupeKey);
+});
+
+test("overdue nag does not fire before remind_hour", () => {
+  const drafts = collectDueNotifications(
+    baseInput({
+      tasks: [dueTask({ due_date: "2026-12-17" })],
+      now: new Date("2026-12-17T20:30:00Z"), // 2026-12-18 02:00 IST
+    })
+  );
+  assert.equal(
+    drafts.some((d) => d.dedupeKey.includes(":overdue:")),
+    false
+  );
+});
+
+test("overdue nag does not fire when overdue_nag is false", () => {
+  const drafts = collectDueNotifications(
+    baseInput({
+      tasks: [dueTask({ due_date: "2026-12-17" })],
+      prefs: prefs({ overdue_nag: false }),
+      now: new Date("2026-12-18T03:30:00Z"),
+    })
+  );
+  assert.equal(drafts.filter((d) => d.dedupeKey.includes(":overdue:")).length, 0);
+});
+
+test("overdue nag does not fire on the due date itself", () => {
+  const drafts = collectDueNotifications(
+    baseInput({
+      tasks: [dueTask({ due_date: "2026-12-18" })],
+      now: new Date("2026-12-18T03:30:00Z"),
+    })
+  );
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].dedupeKey, "task.due:t1:2026-12-18");
+});
+
+test("overdue nag uses a new dedupe key each day", () => {
+  const day1 = collectDueNotifications(
+    baseInput({
+      tasks: [dueTask({ due_date: "2026-12-16" })],
+      now: new Date("2026-12-17T03:30:00Z"),
+    })
+  );
+  const day2 = collectDueNotifications(
+    baseInput({
+      tasks: [dueTask({ due_date: "2026-12-16" })],
+      now: new Date("2026-12-18T03:30:00Z"),
+    })
+  );
+  const key1 = day1.find((d) => d.dedupeKey.includes(":overdue:")).dedupeKey;
+  const key2 = day2.find((d) => d.dedupeKey.includes(":overdue:")).dedupeKey;
+  assert.equal(key1, "task.due:t1:2026-12-16:overdue:2026-12-17");
+  assert.equal(key2, "task.due:t1:2026-12-16:overdue:2026-12-18");
+  assert.notEqual(key1, key2);
+});
+
+test("overdue nag fires for applications, hackathons and track steps", () => {
+  const drafts = collectDueNotifications(
+    baseInput({
+      applications: [
+        {
+          id: "a1",
+          company: "Acme",
+          role_type: "Frontend",
+          status: "Applied",
+          deadline: "2026-12-17",
+          follow_up_date: "2026-12-17",
+        },
+      ],
+      hackathons: [
+        {
+          id: "h1",
+          hackathon_name: "HackFest",
+          status: "In progress",
+          deadline: "2026-12-17",
+          follow_up_date: "2026-12-17",
+        },
+      ],
+      trackItems: [
+        {
+          id: "i1",
+          track_id: "tr1",
+          title: "Step",
+          status: "In progress",
+          target_date: "2026-12-17",
+        },
+      ],
+      now: new Date("2026-12-18T03:30:00Z"),
+    })
+  );
+  const byKey = Object.fromEntries(drafts.map((d) => [d.dedupeKey, d]));
+  assert.equal(
+    byKey["application.deadline:a1:2026-12-17:overdue:2026-12-18"].title,
+    "Application deadline overdue"
+  );
+  assert.equal(
+    byKey["application.follow_up:a1:2026-12-17:overdue:2026-12-18"].title,
+    "Follow up on application overdue"
+  );
+  assert.equal(
+    byKey["hackathon.deadline:h1:2026-12-17:overdue:2026-12-18"].title,
+    "Hackathon deadline overdue"
+  );
+  assert.equal(
+    byKey["track.step_due:i1:2026-12-17:overdue:2026-12-18"].title,
+    "Learning step due overdue"
+  );
+});
+
+test("overdue nag is suppressed for Done and terminal items", () => {
+  const drafts = collectDueNotifications(
+    baseInput({
+      tasks: [dueTask({ status: "Done", due_date: "2026-12-17" })],
+      applications: [
+        {
+          id: "a1",
+          company: "Acme",
+          role_type: null,
+          status: "Rejected",
+          deadline: "2026-12-17",
+          follow_up_date: null,
+        },
+      ],
+      hackathons: [
+        {
+          id: "h1",
+          hackathon_name: "Hack",
+          status: "Not selected",
+          deadline: "2026-12-17",
+          follow_up_date: null,
+        },
+      ],
+      trackItems: [
+        {
+          id: "i1",
+          track_id: "tr1",
+          title: "Step",
+          status: "Done",
+          target_date: "2026-12-17",
+        },
+      ],
+      now: new Date("2026-12-18T03:30:00Z"),
+    })
+  );
+  assert.deepEqual(drafts, []);
 });

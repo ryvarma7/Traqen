@@ -16,6 +16,8 @@ export type NotificationPreferences = {
   hackathons: boolean;
   track_steps: boolean;
   daily_summary: boolean;
+  /** Re-notify on following days while an item stays overdue. */
+  overdue_nag: boolean;
   /** Days before the due date to remind on. 0 means on the due date. */
   reminder_offsets: number[];
   remind_hour: number;
