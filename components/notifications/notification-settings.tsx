@@ -88,17 +88,23 @@ function Toggle({
         onChange(!checked);
       }}
       className={cn(
-        "focus-ring relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150",
-        checked ? "bg-white" : "bg-white/15",
+        "focus-ring relative inline-flex h-11 w-12 shrink-0 items-center justify-center rounded-full",
         disabled && "cursor-not-allowed opacity-40"
       )}
     >
       <span
         className={cn(
-          "inline-block h-4 w-4 rounded-full transition-transform duration-150",
-          checked ? "translate-x-6 bg-black" : "translate-x-1 bg-white/80"
+          "relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-150",
+          checked ? "bg-white" : "bg-white/15"
         )}
-      />
+      >
+        <span
+          className={cn(
+            "inline-block h-4 w-4 rounded-full transition-transform duration-150",
+            checked ? "translate-x-6 bg-black" : "translate-x-1 bg-white/80"
+          )}
+        />
+      </span>
     </button>
   );
 }

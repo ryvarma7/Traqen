@@ -4,6 +4,7 @@ import { getVerifiedUser } from "@/lib/supabase/auth";
 import { NO_STORE_HEADERS } from "@/lib/notifications/validation";
 import {
   escapeLikePattern,
+  orIlikeFilter,
   rankResults,
   type SearchResult,
 } from "@/lib/search";
@@ -84,22 +85,25 @@ export async function GET(request: Request) {
 
   const pattern = `%${escapeLikePattern(query)}%`;
   const limit = 8;
+  const tasksOr = `${orIlikeFilter("title", query)},${orIlikeFilter("description", query)}`;
+  const notesOr = `${orIlikeFilter("title", query)},${orIlikeFilter("content", query)}`;
+  const jobsOr = `${orIlikeFilter("company", query)},${orIlikeFilter("role_type", query)}`;
 
   const [tasksRes, notesRes, jobsRes, hackathonsRes, tracksRes] = await Promise.all([
     supabase
       .from("tasks")
       .select("id, title, status, due_date, description, category")
-      .or(`title.ilike.${pattern},description.ilike.${pattern}`)
+      .or(tasksOr)
       .limit(limit),
     supabase
       .from("notes")
       .select("id, title, content, pinned, updated_at")
-      .or(`title.ilike.${pattern},content.ilike.${pattern}`)
+      .or(notesOr)
       .limit(limit),
     supabase
       .from("job_applications")
       .select("id, company, role_type, status, deadline")
-      .or(`company.ilike.${pattern},role_type.ilike.${pattern}`)
+      .or(jobsOr)
       .limit(limit),
     supabase
       .from("hackathons")

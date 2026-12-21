@@ -20,7 +20,7 @@ async function bundle(output) {
   const stubs = path.join(__dirname, "stubs.jsx");
   const alias = { "next/link$": stubs, "next/navigation$": stubs,
     "sonner$": stubs, "@/lib/create-bus$": stubs, "@/lib/notes-privacy$": stubs };
-  for (const name of ["applications", "tasks", "notes", "tracks"]) alias[`@/lib/actions/${name}$`] = stubs;
+  for (const name of ["applications", "tasks", "notes", "tracks", "momentum", "import"]) alias[`@/lib/actions/${name}$`] = stubs;
   alias["@"] = root;
   const compiler = webpack({
     mode: "production", devtool: false, context: root,

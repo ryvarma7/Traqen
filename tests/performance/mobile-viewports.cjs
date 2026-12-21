@@ -26,7 +26,7 @@ async function bundle(output) {
     "@/lib/actions/auth$": stubs,
     "next/cache$": stubs,
   };
-  for (const name of ["applications", "tasks", "notes", "tracks"]) {
+  for (const name of ["applications", "tasks", "notes", "tracks", "momentum", "import"]) {
     alias[`@/lib/actions/${name}$`] = stubs;
   }
   alias["@"] = root;
@@ -133,12 +133,17 @@ const VIEWPORTS = [
 const SECTIONS = [
   "shell-full",
   "applications",
+  "applications-rich",
   "tasks",
   "notes",
   "calendar",
   "tracks",
   "track-detail",
   "hub",
+  "momentum",
+  "data-settings",
+  "job-form",
+  "hackathon-form",
 ];
 
 async function main() {
@@ -246,6 +251,17 @@ async function main() {
         assert.equal(ready, true, `Fixture ready: ${section} @ ${vp.name}`);
         await pause(400);
 
+        // Warm the async modals/forms before measuring: rich applications
+        // starts expanded on the first stale row, and data-settings fetches
+        // the calendar URL.
+        if (section === "applications-rich") {
+          await cdp.evaluate("document.querySelector('button[aria-expanded]')?.click()");
+          await pause(250);
+        }
+        if (section === "data-settings") {
+          await pause(200);
+        }
+
         const metrics = await cdp.evaluate(`(() => {
           const vw = window.innerWidth;
           const offenders = [];
@@ -324,6 +340,28 @@ async function main() {
           if (metrics.tabBarVisible !== !wantAside) {
             problems.push(`tabBar visible=${metrics.tabBarVisible}, want ${!wantAside}`);
           }
+          // The search trigger and the profile control must never overlap.
+          const overlap = await cdp.evaluate(`(() => {
+            const search = [...document.querySelectorAll('button')].find(b =>
+              (b.getAttribute('aria-label') || '').startsWith('Search or quick add')
+            );
+            const profile = [...document.querySelectorAll('button')].find(b =>
+              (b.getAttribute('aria-label') || '').startsWith('Profile menu')
+            );
+            if (!search || !profile) return { missing: true, search: !!search, profile: !!profile };
+            const a = search.getBoundingClientRect();
+            const b = profile.getBoundingClientRect();
+            const visibleA = a.width > 0 && a.height > 0;
+            const visibleB = b.width > 0 && b.height > 0;
+            const intersects = visibleA && visibleB &&
+              a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+            return { intersects, visibleA, visibleB };
+          })()`);
+          if (overlap.missing) {
+            problems.push(`search/profile trigger missing: ${JSON.stringify(overlap)}`);
+          } else if (overlap.intersects) {
+            problems.push("search trigger overlaps profile control");
+          }
         }
         rows.push({ vp: vp.name, section, ok: problems.length === 0 });
         if (problems.length) {
@@ -338,6 +376,183 @@ async function main() {
     if (failures.length) {
       process.exitCode = 1;
     }
+
+    // Behavioral checks for the new retention features, exercised at a phone
+    // and a tablet width where the UI differs.
+    const behaviorFailures = [];
+    for (const vp of [
+      { name: "375", width: 375, height: 812, mobile: true },
+      { name: "820", width: 820, height: 1180, mobile: false },
+    ]) {
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: vp.width,
+        height: vp.height,
+        deviceScaleFactor: vp.mobile ? 2 : 1,
+        mobile: vp.mobile,
+        screenWidth: vp.width,
+        screenHeight: vp.height,
+      });
+      await cdp.send("Emulation.setTouchEmulationEnabled", {
+        enabled: vp.mobile,
+        ...(vp.mobile ? { maxTouchPoints: 5 } : {}),
+      });
+      const load = async (section) => {
+        await cdp.send("Page.navigate", { url: `${origin}/?section=${section}` });
+        for (let i = 0; i < 150; i++) {
+          if (await cdp.evaluate("!!window.fixtureReady")) break;
+          await pause(50);
+        }
+        assert.equal(await cdp.evaluate("!!window.fixtureReady"), true, `fixture ${section} @ ${vp.name}`);
+        await pause(350);
+      };
+
+      // 1. Global search opens with "/" and Ctrl+K, closes with Escape, and
+      //    Enter adds a quick-capture task.
+      await load("palette");
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "/", code: "Slash", windowsVirtualKeyCode: 191 });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "/", code: "Slash", windowsVirtualKeyCode: 191 });
+      for (let i = 0; i < 40; i++) {
+        if (await cdp.evaluate("!!document.querySelector('[role=dialog]')")) break;
+        await pause(50);
+      }
+      const opened = await cdp.evaluate("!!document.querySelector('[role=dialog]')");
+      if (!opened) behaviorFailures.push(`${vp.name} palette: "/" did not open`);
+      // Let the sheet/centered spring settle before measuring its bounds.
+      await pause(450);
+      const dialogFit = await cdp.evaluate(`(() => {
+        const dialog = document.querySelector('[role=dialog]');
+        if (!dialog) return { ok: false };
+        const r = dialog.getBoundingClientRect();
+        return { ok: r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1,
+          overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+      })()`);
+      if (!dialogFit.ok) behaviorFailures.push(`${vp.name} palette: dialog overflows viewport ${JSON.stringify(dialogFit)}`);
+      if (dialogFit.overflow) behaviorFailures.push(`${vp.name} palette: page overflow while open`);
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      for (let i = 0; i < 30; i++) {
+        if (!(await cdp.evaluate("!!document.querySelector('[role=dialog]')"))) break;
+        await pause(50);
+      }
+      if (await cdp.evaluate("!!document.querySelector('[role=dialog]')")) {
+        behaviorFailures.push(`${vp.name} palette: Escape did not close`);
+      }
+
+      // 2. Rich applications: follow-up filter, expanded detail, checklist
+      //    toggle and copy-follow-up button all render and respond.
+      await load("applications-rich");
+      const followUp = await cdp.evaluate(`(() => {
+        const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Needs follow-up'));
+        if (!btn) return { ok: false };
+        return { ok: true, text: btn.textContent };
+      })()`);
+      if (!followUp.ok || !/Needs follow-up\s*3/.test(followUp.text.replace(/\s+/g, " "))) {
+        behaviorFailures.push(`${vp.name} applications: follow-up chip count wrong ${JSON.stringify(followUp)}`);
+      }
+      await cdp.evaluate(`(() => {
+        const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Needs follow-up'));
+        btn.click();
+      })()`);
+      await pause(250);
+      const rowsAfterFilter = await cdp.evaluate(`(() => {
+        const expanded = [...document.querySelectorAll('[aria-expanded]')].filter(b => b.getAttribute('aria-expanded') !== null && b.textContent.includes('Synthetic company'));
+        return expanded.length;
+      })()`);
+      if (rowsAfterFilter !== 3 && vp.width < 768) {
+        behaviorFailures.push(`${vp.name} applications: filter shows ${rowsAfterFilter} rows, want 3`);
+      }
+      // Expand the first synthetic row. Phones use a card button with
+      // aria-expanded; tablets/desktops use a clickable table row.
+      await cdp.evaluate(`(() => {
+        const cardBtn = [...document.querySelectorAll('[aria-expanded]')].find(b => b.textContent.includes('Synthetic company'));
+        if (cardBtn) { cardBtn.click(); return; }
+        const row = [...document.querySelectorAll('tbody tr')].find(tr => tr.textContent.includes('Synthetic company'));
+        row?.click();
+      })()`);
+      await pause(300);
+      const detail = await cdp.evaluate(`(() => {
+        const hasResume = !!document.body.textContent.match(/Resume ver\\./);
+        const hasInterviews = !!document.body.textContent.match(/Interview rounds/);
+        const hasDescription = !!document.body.textContent.match(/Job description/);
+        return { hasResume, hasInterviews, hasDescription };
+      })()`);
+      if (!detail.hasResume || !detail.hasInterviews || !detail.hasDescription) {
+        behaviorFailures.push(`${vp.name} applications: expanded details missing ${JSON.stringify(detail)}`);
+      }
+
+      // Hackathon checklist + follow-up copy
+      await cdp.evaluate(`(() => {
+        const tab = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'hackathons');
+        tab?.click();
+      })()`);
+      await pause(300);
+      await cdp.evaluate(`(() => {
+        const cardBtn = [...document.querySelectorAll('[aria-expanded]')].find(b => b.textContent.includes('Synthetic hackathon'));
+        if (cardBtn) { cardBtn.click(); return; }
+        const row = [...document.querySelectorAll('tbody tr')].find(tr => tr.textContent.includes('Synthetic hackathon'));
+        row?.click();
+      })()`);
+      await pause(300);
+      const checklist = await cdp.evaluate(`(() => {
+        const boxes = [...document.querySelectorAll('[role=checkbox]')];
+        const before = boxes.map(b => b.getAttribute('aria-checked'));
+        boxes[2]?.click();
+        return { count: boxes.length, before };
+      })()`);
+      await pause(250);
+      const after = await cdp.evaluate(`[...document.querySelectorAll('[role=checkbox]')].map(b => b.getAttribute('aria-checked'))`);
+      if (checklist.count !== 7) behaviorFailures.push(`${vp.name} applications: checklist has ${checklist.count} items, want 7`);
+      if (checklist.before?.[2] === after?.[2]) behaviorFailures.push(`${vp.name} applications: checklist toggle had no effect`);
+
+      // 3. Momentum card renders heatmap + goal and saves a goal change.
+      await load("momentum");
+      const momentum = await cdp.evaluate(`(() => {
+        const card = document.querySelector('[aria-label="Momentum"]');
+        if (!card) return { ok: false };
+        const cells = card.querySelectorAll('[role=img] span').length;
+        return { ok: true, cells, text: card.textContent };
+      })()`);
+      if (!momentum.ok || momentum.cells < 84) {
+        behaviorFailures.push(`${vp.name} momentum: card missing or heatmap cells=${momentum?.cells}`);
+      }
+      await cdp.evaluate(`(() => {
+        const btn = document.querySelector('[aria-label="Edit weekly goal"]');
+        btn?.click();
+      })()`);
+      await pause(300);
+      const editorOpen = await cdp.evaluate(`!!document.querySelector('[aria-label="Increase weekly goal"]')`);
+      if (!editorOpen) behaviorFailures.push(`${vp.name} momentum: goal editor did not open`);
+
+      // 4. Data settings modal: calendar URL loads, controls fit.
+      await load("data-settings");
+      await pause(400);
+      const data = await cdp.evaluate(`(() => {
+        const dialog = document.querySelector('[role=dialog]');
+        if (!dialog) return { ok: false };
+        const r = dialog.getBoundingClientRect();
+        return { ok: r.left >= -1 && r.right <= innerWidth + 1,
+          hasExport: [...dialog.querySelectorAll('button')].some(b => b.textContent.includes('Jobs')) };
+      })()`);
+      if (!data.ok || !data.hasExport) behaviorFailures.push(`${vp.name} data-settings: ${JSON.stringify(data)}`);
+
+      // 5. Job form adds/removes an interview round without overflowing.
+      await load("job-form");
+      const beforeRounds = await cdp.evaluate(`document.querySelectorAll('[id^="interviews."][id$=".round"]').length`);
+      await cdp.evaluate(`(() => {
+        const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Add round');
+        btn?.click();
+      })()`);
+      await pause(250);
+      const afterRounds = await cdp.evaluate(`document.querySelectorAll('[id^="interviews."][id$=".round"]').length`);
+      if (beforeRounds !== 2 || afterRounds !== 3) {
+        behaviorFailures.push(`${vp.name} job-form: rounds ${beforeRounds} -> ${afterRounds}, want 2 -> 3`);
+      }
+      const formOverflow = await cdp.evaluate("document.documentElement.scrollWidth > innerWidth + 1");
+      if (formOverflow) behaviorFailures.push(`${vp.name} job-form: horizontal overflow after add round`);
+    }
+    console.log(`Feature behavior checks: ${behaviorFailures.length === 0 ? "passed" : behaviorFailures.length + " failed"}`);
+    for (const f of behaviorFailures) console.log("FAIL " + f);
+    if (behaviorFailures.length) process.exitCode = 1;
   } finally {
     try {
       cdp?.close();

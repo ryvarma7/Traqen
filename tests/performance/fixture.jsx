@@ -15,6 +15,11 @@ import { NavLoader, beginNav } from "../../components/shell/nav-loader";
 import { PageTransition } from "../../components/shell/page-transition";
 import { ProfileProvider } from "../../lib/profile-store";
 import { LearningPlanBackgroundProvider } from "../../components/tracks/learning-plan-background";
+import { MomentumCard } from "../../components/hub/momentum-card";
+import { DataSettings } from "../../components/settings/data-settings";
+import { JobForm } from "../../components/applications/job-form";
+import { HackathonForm } from "../../components/applications/hackathon-form";
+import { CommandPalette } from "../../components/shell/command-palette";
 
 const count = 120;
 const notes = Array.from({ length: count }, (_, i) => ({
@@ -40,10 +45,65 @@ const date = new Date();
 const today = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const eventsByDate = { [today]: [{ id: "event", title: "Synthetic event", meta: "Test", source: "task", href: "/tasks", done: false }] };
 
+const staleDay = (() => {
+  const d = new Date();
+  d.setDate(d.getDate() - 30);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+})();
+const richJobs = jobs.map((job, i) =>
+  i < 3
+    ? {
+        ...job,
+        applied_date: staleDay,
+        follow_up_date: null,
+        resume_version: "v3 — ML focus with a relatively long version label",
+        job_description: "Senior role.\n".repeat(30),
+        interviews: [
+          { id: `r-${i}-1`, date: staleDay, round: "Round 1 — Technical screen", outcome: "Passed", questions: "Explain event loop, caching strategy, database indexes.", notes: "Follow up on system design round." },
+          { id: `r-${i}-2`, date: "", round: "Round 2 — System design", outcome: "Pending", questions: "", notes: "" },
+        ],
+      }
+    : job
+);
+const hackathons = Array.from({ length: 3 }, (_, i) => ({
+  id: `hack-${i}`,
+  hackathon_name: `Synthetic hackathon ${i}`,
+  organizing_company: "Organizer",
+  type: "Hackathon",
+  purpose: "Learning",
+  theme_track: "AI/ML",
+  track_details: null,
+  mode: "Online",
+  team_size: 4,
+  team_members: "A, B, C, D",
+  status: "Applied",
+  round_detail: null,
+  priority: "High",
+  start_date: null,
+  end_date: null,
+  deadline: null,
+  applied_date: staleDay,
+  follow_up_date: null,
+  application_link: null,
+  source: "Devpost",
+  team_status: null,
+  submission_link: null,
+  result_rank: null,
+  project_link: null,
+  submission_checklist: i === 0 ? { repo_public: true, demo_video: true, writeup: false } : {},
+  notes: null,
+}));
+const activityByDate = Object.fromEntries(
+  Array.from({ length: 20 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - i * 2);
+    return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, (i % 4) + 1];
+  })
+);
+
 function Fixture() {
   const section = new URLSearchParams(location.search).get("section") || "notes";
-  React.useEffect(() => { window.fixtureReady = true; }, []);
-  return <MotionProvider><main className="app-scene p-4">
+  React.useEffect(() => { window.fixtureReady = true; }, []);  return <MotionProvider><main className="app-scene p-4">
     {section === "notes" && <NotesView notes={notes} />}
     {section === "tasks" && <TasksView tasks={tasks} />}
     {section === "applications" && <ApplicationsView jobs={jobs} hackathons={[]} dropdownOptions={[]} />}
@@ -54,6 +114,24 @@ function Fixture() {
     {section === "hub" && <div><TasksPanel tasks={tasks.slice(0, 5)} /><NotesCarousel notes={notes.slice(0, 24)} /><CalendarTimeline eventsByDate={eventsByDate} /></div>}
     {section === "shell" && <div className="relative" style={{ width: "100%", height: 5000 }}><button onClick={beginNav}>Start navigation</button><NavLoader /></div>}
     {section === "shell-full" && <ProfileProvider><PageTransition><div className="h-[2000px]" /></PageTransition></ProfileProvider>}
+    {section === "applications-rich" && <ApplicationsView jobs={richJobs} hackathons={hackathons} dropdownOptions={[]} />}
+    {section === "momentum" && <div><MomentumCard activityByDate={activityByDate} appliedDates={[today]} weeklyGoal={5} /></div>}
+    {section === "data-settings" && <DataSettings open onClose={() => {}} />}
+    {section === "job-form" && (
+      <JobForm
+        item={richJobs[0]}
+        customOptions={{ role_type: ["Frontend Intern"], location_mode: ["Remote"], source: ["LinkedIn"] }}
+        onClose={() => {}}
+      />
+    )}
+    {section === "hackathon-form" && (
+      <HackathonForm
+        item={hackathons[0]}
+        customOptions={{ type: ["Hackathon"], purpose: ["Learning"], theme_track: ["AI/ML"], mode: ["Online"], source: ["Devpost"] }}
+        onClose={() => {}}
+      />
+    )}
+    {section === "palette" && <CommandPalette />}
   </main></MotionProvider>;
 }
 createRoot(document.getElementById("root")).render(<Fixture />);

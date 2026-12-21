@@ -4,9 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
+import { Search } from "lucide-react";
 import { NAV_ITEMS, isActiveRoute } from "@/components/shell/nav-items";
 import { PrefetchLink } from "@/components/shell/prefetch-link";
 import { ProfileMenu } from "@/components/shell/profile-menu";
+import { openCommandPalette } from "@/components/shell/command-palette";
 import { haptics } from "@/lib/haptics";
 
 /**
@@ -45,6 +47,26 @@ export function AppSidebar() {
             />
           </Link>
         </div>
+
+        {/* Search / command palette trigger. Lives in the rail so it can
+            never sit over the profile control pinned to the bottom. */}
+        <motion.button
+          whileTap={{ scale: 0.97 }}
+          type="button"
+          onClick={() => {
+            haptics.tap();
+            openCommandPalette();
+          }}
+          aria-label="Search or quick add (Ctrl+K)"
+          title="Search (Ctrl+K)"
+          className="nav-item mb-1 min-h-11 w-full justify-center px-0 lg:justify-start lg:px-2.5"
+        >
+          <Search className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+          <span className="hidden flex-1 truncate text-left lg:inline">Search</span>
+          <kbd className="hidden rounded border border-white/15 bg-white/5 px-1.5 py-0.5 font-sans text-2xs text-muted-foreground lg:inline">
+            Ctrl K
+          </kbd>
+        </motion.button>
 
         {/* Primary nav */}
         <nav className="flex flex-col gap-0.5" aria-label="Main">

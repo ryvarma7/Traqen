@@ -343,7 +343,7 @@ function DateField({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} type="date" className="font-mono text-xs" {...register(id)} />
+      <Input id={id} type="date" className="font-mono lg:text-xs" {...register(id)} />
     </div>
   );
 }

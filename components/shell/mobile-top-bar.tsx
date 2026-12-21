@@ -2,7 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { ProfileMenu } from "@/components/shell/profile-menu";
+import { openCommandPalette } from "@/components/shell/command-palette";
+import { haptics } from "@/lib/haptics";
 
 /**
  * Compact sticky header for phones, where the sidebar is hidden. Mirrors the
@@ -26,7 +29,20 @@ export function MobileTopBar() {
           priority
         />
       </Link>
-      <ProfileMenu />
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-label="Search or quick add"
+          onClick={() => {
+            haptics.tap();
+            openCommandPalette();
+          }}
+          className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+        >
+          <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+        </button>
+        <ProfileMenu />
+      </div>
     </div>
   );
 }

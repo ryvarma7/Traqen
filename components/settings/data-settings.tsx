@@ -143,12 +143,12 @@ export function DataSettings({
                     value={calendarUrl}
                     aria-label="Calendar feed URL"
                     onFocus={(e) => e.currentTarget.select()}
-                    className="glass-input h-11 min-w-0 flex-1 rounded-field px-3 text-sm text-foreground focus:outline-none lg:h-10"
+                    className="glass-input h-11 min-w-0 flex-1 rounded-field px-3 text-base text-foreground focus:outline-none lg:h-10 lg:text-sm"
                   />
                   <Button
                     type="button"
                     variant="outline"
-                    size="md"
+                    size="lg"
                     className="shrink-0"
                     onClick={() => void handleCopy()}
                   >
@@ -180,7 +180,7 @@ export function DataSettings({
                   key={item.type}
                   type="button"
                   variant="outline"
-                  size="md"
+                  size="lg"
                   onClick={() => handleExport(item.type)}
                 >
                   {item.label}
@@ -220,7 +220,7 @@ export function DataSettings({
               <Button
                 type="button"
                 variant="outline"
-                size="md"
+                size="lg"
                 disabled={importing}
                 onClick={() => {
                   haptics.tap();

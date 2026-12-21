@@ -304,7 +304,7 @@ export function ApplicationsView({
               setFollowUpOnly((v) => !v);
             }}
             className={cn(
-              "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-field border px-3 text-sm font-medium transition-colors md:min-h-0 md:py-2",
+              "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-field border px-3 text-sm font-medium transition-colors lg:min-h-0 lg:py-1.5",
               followUpOnly
                 ? "border-warning-border/70 bg-warning-soft/80 text-warning"
                 : "border-border bg-muted/60 text-muted-foreground hover:text-foreground"
@@ -906,7 +906,7 @@ function DetailGrid({
                       e.stopPropagation();
                       onToggleChecklist?.(item.key);
                     }}
-                    className="flex min-h-11 w-full items-start gap-2 rounded-field px-1 py-1.5 text-left text-xs transition-colors hover:bg-white/[0.04] md:min-h-0"
+                    className="flex min-h-11 w-full items-start gap-2 rounded-field px-1 py-1.5 text-left text-xs transition-colors hover:bg-white/[0.04] lg:min-h-0"
                   >
                     <span
                       className={cn(

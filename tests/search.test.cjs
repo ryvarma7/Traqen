@@ -184,3 +184,10 @@ test("parseQuickCapture is deterministic for a given todayISO", () => {
   const b = parseQuickCapture("report tomorrow #work", "2026-12-21");
   assert.deepEqual(a, b);
 });
+
+test("orIlikeFilter quotes the value so commas and parens are literal", () => {
+  const { orIlikeFilter, escapeLikePattern } = loadTs("lib/search.ts");
+  assert.equal(escapeLikePattern("50%_done\\"), "50\\%\\_done\\\\");
+  assert.equal(orIlikeFilter("title", "a,b(c)"), 'title.ilike."%a,b(c)%"');
+  assert.equal(orIlikeFilter("title", 'say "hi"'), 'title.ilike."%say \\"hi\\"%\"');
+});

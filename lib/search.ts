@@ -97,10 +97,20 @@ const PRIORITY_TOKENS: Record<string, QuickCapturePriority> = {
   p3: "Low",
 };
 
-/** Escapes characters that have meaning inside a PostgREST `ilike` pattern
- *  and its `or=(...)` filter syntax, so user input is matched literally. */
+/** Escapes characters with meaning in a SQL LIKE/ILIKE pattern so the user's
+ *  text is matched literally. PostgREST `or=(...)` quoting is handled by
+ *  `orIlikeFilter` — backslash-escaping reserved punctuation there is not
+ *  enough, because the filter parser splits on commas/parens before LIKE runs. */
 export function escapeLikePattern(input: string): string {
-  return input.replace(/[\\%_*,()]/g, (ch) => `\\${ch}`);
+  return input.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+/** Builds a quoted PostgREST `or` branch for an ILIKE search: reserved
+ *  characters (commas, parens, quotes, dots) inside the double-quoted value
+ *  are treated literally by the filter parser. */
+export function orIlikeFilter(column: string, query: string): string {
+  const pattern = `%${escapeLikePattern(query)}%`.replace(/"/g, '\\"');
+  return `${column}.ilike."${pattern}"`;
 }
 
 function collapse(text: string): string {

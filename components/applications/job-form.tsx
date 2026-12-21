@@ -267,7 +267,13 @@ export function JobForm({
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <Label>Interview rounds</Label>
-          <Button type="button" variant="outline" size="sm" onClick={onAddRound}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-11 lg:h-9"
+            onClick={onAddRound}
+          >
             Add round
           </Button>
         </div>
@@ -290,6 +296,7 @@ export function JobForm({
                     type="button"
                     variant="ghost"
                     size="sm"
+                    className="h-11 lg:h-9"
                     onClick={() => removeRound(index)}
                   >
                     Remove
@@ -302,7 +309,7 @@ export function JobForm({
                     <Input
                       id={`interviews.${index}.date`}
                       type="date"
-                      className="font-mono text-xs"
+                      className="font-mono lg:text-xs"
                       {...register(`interviews.${index}.date`)}
                     />
                   </div>
@@ -386,7 +393,7 @@ function DateField({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} type="date" className="font-mono text-xs" {...register(id)} />
+      <Input id={id} type="date" className="font-mono lg:text-xs" {...register(id)} />
     </div>
   );
 }

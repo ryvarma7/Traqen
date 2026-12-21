@@ -189,7 +189,7 @@ export function MomentumCard({
                 onClick={openEditor}
                 aria-label="Edit weekly goal"
                 aria-expanded={editing}
-                className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground md:h-8 md:w-8"
+                className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground lg:h-8 lg:w-8"
               >
                 <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
               </button>
@@ -224,7 +224,7 @@ export function MomentumCard({
                       onClick={() => stepDraft(-1)}
                       disabled={draft <= GOAL_MIN}
                       aria-label="Decrease weekly goal"
-                      className="flex h-9 w-9 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30"
+                      className="flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30 lg:h-9 lg:w-9"
                     >
                       <Minus className="h-3.5 w-3.5" strokeWidth={2} />
                     </button>
@@ -239,7 +239,7 @@ export function MomentumCard({
                       onClick={() => stepDraft(1)}
                       disabled={draft >= GOAL_MAX}
                       aria-label="Increase weekly goal"
-                      className="flex h-9 w-9 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30"
+                      className="flex h-11 w-11 items-center justify-center rounded-field text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30 lg:h-9 lg:w-9"
                     >
                       <Plus className="h-3.5 w-3.5" strokeWidth={2} />
                     </button>
@@ -248,7 +248,7 @@ export function MomentumCard({
                     type="button"
                     onClick={() => void commit()}
                     disabled={saving}
-                    className="pill-btn min-h-11 disabled:opacity-50 md:min-h-0"
+                    className="pill-btn min-h-11 disabled:opacity-50 lg:min-h-0"
                   >
                     Save
                   </button>
@@ -258,7 +258,7 @@ export function MomentumCard({
                       haptics.tap();
                       setEditing(false);
                     }}
-                    className="inline-flex min-h-11 items-center px-2 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground md:min-h-0"
+                    className="inline-flex min-h-11 items-center px-2 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground lg:min-h-0"
                   >
                     Cancel
                   </button>

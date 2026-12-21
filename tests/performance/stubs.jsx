@@ -34,3 +34,6 @@ export const deleteJobApplication = async () => ({});
 export const saveHackathon = async () => ({});
 export const deleteHackathon = async () => ({});
 export const addDropdownOption = async () => ({});
+export const saveHackathonChecklist = async () => ({});
+export const saveWeeklyGoal = async () => ({});
+export const importCsv = async () => ({ imported: 0 });
