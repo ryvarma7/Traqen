@@ -18,7 +18,7 @@ import { RouteView } from "@/components/shell/route-view";
 import { buildCalendarEvents, groupByDate } from "@/lib/calendar";
 import { daysUntil } from "@/lib/dates";
 import { collectActivityDates, SUBMITTED_HACKATHON_STATUSES, SUBMITTED_JOB_STATUSES } from "@/lib/momentum";
-import { parseOverviewPreferences } from "@/lib/overview";
+import { buildOverviewRows, parseOverviewPreferences } from "@/lib/overview";
 import { priorityRank } from "@/lib/priority";
 import { createClient } from "@/lib/supabase/server";
 import { getVerifiedUser } from "@/lib/supabase/auth";
@@ -532,9 +532,9 @@ export default async function HubPage({
   // ── Overview layout ──────────────────────────────────────────────────────
   // Every section is computed above regardless of visibility, so hiding one
   // never breaks a derivation another section depends on.
-  const { hidden: overviewHidden, order: overviewOrder } =
+  const { hidden: overviewHidden, order: overviewOrder, half: overviewHalf } =
     parseOverviewPreferences(preferences);
-  const visibleSections = overviewOrder.filter((key) => !overviewHidden.includes(key));
+  const overviewRows = buildOverviewRows(overviewOrder, overviewHidden, overviewHalf);
 
   const renderSection = (key: string) => {
     switch (key) {
@@ -567,40 +567,30 @@ export default async function HubPage({
     }
   };
 
-  // Tasks + Applications share one two-column row only when they are adjacent
-  // in the user's order; if either is hidden the other renders full width.
-  const sectionNodes: React.ReactNode[] = [];
-  for (let i = 0; i < visibleSections.length; i++) {
-    const key = visibleSections[i];
-    const next = visibleSections[i + 1];
-    const paired =
-      (key === "tasks" && next === "applications") ||
-      (key === "applications" && next === "tasks");
-
-    if (paired) {
-      /* `minmax(0,1fr)` is load-bearing: the default implicit `auto` column
-          is floored at its items' min-content, and a `truncate` span is
-          `white-space: nowrap`, so its min-content is the full unwrapped
-          text. That floor pushed the column wider than the phone viewport.
-
-          Stacked, the panels are already separated by their own `mb-4`, so the
-          row gap only applies to the two-column desktop layout — otherwise a
-          phone would see 32px between two panels that read as one column. */
-      sectionNodes.push(
-        <div
-          key={`${key}-${next}`}
-          className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-0 md:grid-cols-2 md:items-start"
-        >
-          {renderSection(key)}
-          {renderSection(next)}
-        </div>
-      );
-      i++;
-      continue;
+  // Adjacent half-width sections pair into one two-column row on md+; a
+  // full-width section (or an unpaired half-width one) gets its own row.
+  const sectionNodes: React.ReactNode[] = overviewRows.map((row) => {
+    if (row.length === 1) {
+      return <React.Fragment key={row[0]}>{renderSection(row[0])}</React.Fragment>;
     }
+    /* `minmax(0,1fr)` is load-bearing: the default implicit `auto` column
+        is floored at its items' min-content, and a `truncate` span is
+        `white-space: nowrap`, so its min-content is the full unwrapped
+        text. That floor pushed the column wider than the phone viewport.
 
-    sectionNodes.push(<React.Fragment key={key}>{renderSection(key)}</React.Fragment>);
-  }
+        Stacked, the panels are already separated by their own `mb-4`, so the
+        row gap only applies to the two-column desktop layout — otherwise a
+        phone would see 32px between two panels that read as one column. */
+    return (
+      <div
+        key={row.join("-")}
+        className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-0 md:grid-cols-2 md:items-start"
+      >
+        {renderSection(row[0])}
+        {renderSection(row[1])}
+      </div>
+    );
+  });
 
   return (
     <RouteView>
@@ -613,6 +603,7 @@ export default async function HubPage({
           name={hasEnteredName ? username : undefined}
           overviewHidden={overviewHidden}
           overviewOrder={overviewOrder}
+          overviewHalf={overviewHalf}
         />
 
         {sectionNodes}

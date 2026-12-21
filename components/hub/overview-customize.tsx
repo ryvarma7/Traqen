@@ -6,8 +6,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronDown,
   ChevronUp,
+  Columns2,
   Eye,
   EyeOff,
+  RectangleHorizontal,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -21,6 +23,7 @@ import { blurIn, blurInTransition } from "@/lib/motion";
 import {
   OVERVIEW_SECTION_LABELS,
   OVERVIEW_SECTION_KEYS,
+  sanitizeOverviewHalf,
   sanitizeOverviewOrder,
   type OverviewSectionKey,
 } from "@/lib/overview";
@@ -29,6 +32,7 @@ import { cn } from "@/lib/utils";
 export type OverviewCustomizeProps = {
   initialHidden: string[];
   initialOrder: string[];
+  initialHalf: string[];
 };
 
 /**
@@ -40,6 +44,7 @@ export type OverviewCustomizeProps = {
 export function OverviewCustomize({
   initialHidden,
   initialOrder,
+  initialHalf,
 }: OverviewCustomizeProps) {
   const router = useRouter();
   const isMobile = useIsMobile();
@@ -52,11 +57,15 @@ export function OverviewCustomize({
   const [hidden, setHidden] = React.useState<Set<OverviewSectionKey>>(
     () => new Set(initialHidden.filter(isSectionKey))
   );
+  const [half, setHalf] = React.useState<Set<OverviewSectionKey>>(
+    () => new Set(sanitizeOverviewHalf(initialHalf).filter(isSectionKey))
+  );
 
   // Last layout the server confirmed; the rollback point on save failure.
   const savedRef = React.useRef({
     order: sanitizeOverviewOrder(initialOrder) as OverviewSectionKey[],
     hidden: new Set(initialHidden.filter(isSectionKey)),
+    half: new Set(sanitizeOverviewHalf(initialHalf).filter(isSectionKey)),
   });
   const chainRef = React.useRef<Promise<void>>(Promise.resolve());
   const revisionRef = React.useRef(0);
@@ -65,16 +74,23 @@ export function OverviewCustomize({
     if (open) return;
     const nextOrder = sanitizeOverviewOrder(initialOrder) as OverviewSectionKey[];
     const nextHidden = new Set(initialHidden.filter(isSectionKey));
-    savedRef.current = { order: nextOrder, hidden: nextHidden };
+    const nextHalf = new Set(sanitizeOverviewHalf(initialHalf).filter(isSectionKey));
+    savedRef.current = { order: nextOrder, hidden: nextHidden, half: nextHalf };
     setOrder(nextOrder);
     setHidden(nextHidden);
-  }, [initialOrder, initialHidden, open]);
+    setHalf(nextHalf);
+  }, [initialOrder, initialHidden, initialHalf, open]);
 
-  const persist = (nextOrder: OverviewSectionKey[], nextHidden: Set<OverviewSectionKey>) => {
+  const persist = (
+    nextOrder: OverviewSectionKey[],
+    nextHidden: Set<OverviewSectionKey>,
+    nextHalf: Set<OverviewSectionKey>
+  ) => {
     const revision = ++revisionRef.current;
     const payload = {
       hidden: OVERVIEW_SECTION_KEYS.filter((k) => nextHidden.has(k)),
       order: nextOrder,
+      half: OVERVIEW_SECTION_KEYS.filter((k) => nextHalf.has(k)),
     };
 
     chainRef.current = chainRef.current.then(async () => {
@@ -89,13 +105,14 @@ export function OverviewCustomize({
         if (revision === revisionRef.current) {
           setOrder(savedRef.current.order);
           setHidden(new Set(savedRef.current.hidden));
+          setHalf(new Set(savedRef.current.half));
           haptics.error();
           toast.error(result.error);
         }
         return;
       }
 
-      savedRef.current = { order: payload.order, hidden: new Set(payload.hidden) };
+      savedRef.current = { order: payload.order, hidden: new Set(payload.hidden), half: new Set(payload.half) };
       if (revision === revisionRef.current) {
         toast.success("Overview saved", { id: "overview-save" });
         router.refresh();
@@ -109,7 +126,16 @@ export function OverviewCustomize({
     if (next.has(key)) next.delete(key);
     else next.add(key);
     setHidden(next);
-    persist(order, next);
+    persist(order, next, half);
+  };
+
+  const toggleHalf = (key: OverviewSectionKey) => {
+    haptics.tap();
+    const next = new Set(half);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setHalf(next);
+    persist(order, hidden, next);
   };
 
   const moveSection = (index: number, delta: -1 | 1) => {
@@ -119,7 +145,7 @@ export function OverviewCustomize({
     const next = [...order];
     [next[index], next[target]] = [next[target], next[index]];
     setOrder(next);
-    persist(next, hidden);
+    persist(next, hidden, half);
   };
 
   return (
@@ -159,7 +185,9 @@ export function OverviewCustomize({
           </div>
 
           <p className="px-5 pt-3 text-2xs text-muted-foreground">
-            Choose which sections show on your overview and in what order.
+            Choose which sections show, their order, and whether each takes half or
+            full width. Two adjacent half-width sections sit side by side on
+            desktop; otherwise a section stays full width.
           </p>
 
           <ul className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
@@ -178,8 +206,17 @@ export function OverviewCustomize({
                         ? { duration: 0 }
                         : { ...blurInTransition, layout: blurInTransition }
                     }
-                    className="flex items-center gap-1 rounded-field px-2 py-1"
+                    className="flex flex-wrap items-center gap-1 rounded-field px-2 py-1 lg:flex-nowrap"
                   >
+                    <span
+                      className={cn(
+                        "order-first w-full min-w-0 truncate text-sm lg:order-none lg:w-auto lg:flex-1",
+                        visible ? "text-foreground" : "text-muted-foreground/60"
+                      )}
+                    >
+                      {OVERVIEW_SECTION_LABELS[key]}
+                    </span>
+
                     <button
                       type="button"
                       onClick={() => toggleSection(key)}
@@ -194,14 +231,23 @@ export function OverviewCustomize({
                       )}
                     </button>
 
-                    <span
+                    <button
+                      type="button"
+                      onClick={() => toggleHalf(key)}
+                      aria-pressed={half.has(key)}
+                      aria-label={`${OVERVIEW_SECTION_LABELS[key]}: ${half.has(key) ? "half width" : "full width"}`}
+                      title={half.has(key) ? "Half width" : "Full width"}
                       className={cn(
-                        "min-w-0 flex-1 truncate text-sm",
-                        visible ? "text-foreground" : "text-muted-foreground/60"
+                        "flex h-11 w-11 shrink-0 items-center justify-center rounded-field transition-colors hover:bg-white/5 hover:text-foreground lg:h-9 lg:w-9",
+                        half.has(key) ? "text-foreground" : "text-muted-foreground/70"
                       )}
                     >
-                      {OVERVIEW_SECTION_LABELS[key]}
-                    </span>
+                      {half.has(key) ? (
+                        <Columns2 className="h-4 w-4" strokeWidth={1.75} />
+                      ) : (
+                        <RectangleHorizontal className="h-4 w-4" strokeWidth={1.75} />
+                      )}
+                    </button>
 
                     <button
                       type="button"
